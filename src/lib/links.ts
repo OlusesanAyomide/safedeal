@@ -1,24 +1,32 @@
-import * as Linking from "expo-linking";
-import { Platform } from "react-native";
+const DEFAULT_WEB_APP_URL = "https://safdealy--dc8xscv8b4.expo.app";
+
+function normalizeHttpOrigin(raw: string | undefined): string | null {
+  const trimmed = raw?.trim();
+  if (!trimmed) return null;
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return null;
+    }
+    return parsed.origin;
+  } catch {
+    return null;
+  }
+}
 
 /**
- * Builds a shareable HTTP/HTTPS invite link for `/deal/[id]?token=...` when a
- * web origin or `EXPO_PUBLIC_APP_URL` is available, falling back to the
- * native scheme URL in local Expo Go development.
+ * Builds a validated HTTP/HTTPS invite link for `/deal/[id]?token=...`.
+ * Uses `EXPO_PUBLIC_APP_URL` when valid, then browser `window.location.origin`
+ * on Expo Web, and falls back to the hosted SafeDeal web origin on native.
  */
 export function buildDealInviteUrl(dealId: string, inviteToken: string): string {
-  const configuredUrl = process.env.EXPO_PUBLIC_APP_URL?.trim().replace(/\/+$/, "");
-  const encodedToken = encodeURIComponent(inviteToken);
+  const configuredOrigin = normalizeHttpOrigin(process.env.EXPO_PUBLIC_APP_URL);
+  const webOrigin =
+    typeof window !== "undefined" ? normalizeHttpOrigin(window.location?.origin) : null;
 
-  if (configuredUrl) {
-    return `${configuredUrl}/deal/${dealId}?token=${encodedToken}`;
-  }
-
-  if (Platform.OS === "web" && typeof window !== "undefined" && window.location?.origin) {
-    return `${window.location.origin}/deal/${dealId}?token=${encodedToken}`;
-  }
-
-  return Linking.createURL(`/deal/${dealId}`, {
-    queryParams: { token: inviteToken },
-  });
+  const origin = configuredOrigin ?? webOrigin ?? DEFAULT_WEB_APP_URL;
+  const url = new URL(`/deal/${encodeURIComponent(dealId)}`, origin);
+  url.searchParams.set("token", inviteToken);
+  return url.toString();
 }

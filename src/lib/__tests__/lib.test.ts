@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { formatKoboToNaira, MIN_DEAL_KOBO, parseNairaToKobo } from "../currency";
+import { buildDealInviteUrl } from "../links";
 import { createFailure, createSuccess } from "../results";
 import {
   createDealSchema,
@@ -158,5 +159,29 @@ describe("form schemas", () => {
 
     const invalid = submitDealRpcSchema.safeParse({ deal: {} });
     assert.equal(invalid.success, false);
+  });
+});
+
+describe("invite link builder", () => {
+  it("builds a valid HTTPS invite URL from EXPO_PUBLIC_APP_URL or fallback", () => {
+    const prev = process.env.EXPO_PUBLIC_APP_URL;
+    try {
+      process.env.EXPO_PUBLIC_APP_URL = "  https://safdealy--dc8xscv8b4.expo.app/  ";
+      const url = buildDealInviteUrl("deal-123", "tok_abc");
+      assert.equal(url, "https://safdealy--dc8xscv8b4.expo.app/deal/deal-123?token=tok_abc");
+
+      process.env.EXPO_PUBLIC_APP_URL = "safdeal://invalid-scheme";
+      const fallbackUrl = buildDealInviteUrl("deal-456", "tok_xyz");
+      const parsed = new URL(fallbackUrl);
+      assert.equal(parsed.protocol, "https:");
+      assert.equal(parsed.pathname, "/deal/deal-456");
+      assert.equal(parsed.searchParams.get("token"), "tok_xyz");
+    } finally {
+      if (prev === undefined) {
+        delete process.env.EXPO_PUBLIC_APP_URL;
+      } else {
+        process.env.EXPO_PUBLIC_APP_URL = prev;
+      }
+    }
   });
 });
