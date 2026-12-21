@@ -162,7 +162,13 @@ export default function PublicDealInviteScreen() {
                 <ThemedText type="small" themeColor="textSecondary">
                   New to SafeDeal?{" "}
                 </ThemedText>
-                <Link href="/(auth)/register">
+                <Link
+                  href={{
+                    pathname: "/(auth)/register",
+                    params: id
+                      ? { redirect: `/deal/${id}?token=${encodeURIComponent(inviteToken)}` }
+                      : undefined,
+                  }}>
                   <ThemedText type="linkPrimary">Create an account</ThemedText>
                 </Link>
               </View>

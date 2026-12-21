@@ -1,4 +1,4 @@
-import { Link } from "expo-router";
+import { Link, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import {
@@ -23,6 +23,7 @@ import { registerSchema, type RegisterInput } from "@/lib/validation";
 
 export default function RegisterScreen() {
   const theme = useTheme();
+  const { redirect } = useLocalSearchParams<{ redirect?: string }>();
   const [formError, setFormError] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
@@ -249,7 +250,11 @@ export default function RegisterScreen() {
               <ThemedText type="small" themeColor="textSecondary">
                 Already have an account?{" "}
               </ThemedText>
-              <Link href="/(auth)/login">
+              <Link
+                href={{
+                  pathname: "/(auth)/login",
+                  params: redirect ? { redirect } : undefined,
+                }}>
                 <ThemedText type="linkPrimary">Sign in</ThemedText>
               </Link>
             </View>
