@@ -29,6 +29,31 @@ interface ProofFormValues {
   notes: string;
 }
 
+function decodeBase64ToBytes(base64: string): Uint8Array {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+async function resolveUploadBody(
+  asset: ImagePicker.ImagePickerAsset
+): Promise<File | Uint8Array | ArrayBuffer> {
+  if (asset.file) {
+    return asset.file;
+  }
+  if (asset.base64) {
+    return decodeBase64ToBytes(asset.base64);
+  }
+  const fileResponse = await fetch(asset.uri);
+  if (!fileResponse.ok) {
+    throw new Error("Unable to read selected image file.");
+  }
+  return fileResponse.arrayBuffer();
+}
+
 export default function DeliveryProofScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -54,7 +79,8 @@ export default function DeliveryProofScreen() {
         }
         const result = await ImagePicker.launchCameraAsync({
           mediaTypes: ["images"],
-          quality: 0.8,
+          quality: 0.7,
+          base64: true,
         });
         if (!result.canceled && result.assets[0]) {
           setSelectedAsset(result.assets[0]);
@@ -69,7 +95,8 @@ export default function DeliveryProofScreen() {
       }
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
-        quality: 0.8,
+        quality: 0.7,
+        base64: true,
       });
       if (!result.canceled && result.assets[0]) {
         setSelectedAsset(result.assets[0]);
@@ -109,15 +136,11 @@ export default function DeliveryProofScreen() {
         return;
       }
 
-      const fileResponse = await fetch(selectedAsset.uri);
-      if (!fileResponse.ok) {
-        throw new Error("Unable to read selected image file.");
-      }
-      const arrayBuffer = await fileResponse.arrayBuffer();
+      const uploadBody = await resolveUploadBody(selectedAsset);
 
       const { error: uploadError } = await supabase.storage
         .from("delivery-proofs")
-        .upload(parsed.data.storagePath, arrayBuffer, {
+        .upload(parsed.data.storagePath, uploadBody, {
           contentType: selectedAsset.mimeType ?? "image/jpeg",
           upsert: false,
         });
