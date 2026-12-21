@@ -96,9 +96,12 @@ export default function DealDetailsScreen() {
 
   const handleRelease = () => {
     if (!deal || releaseDeal.isPending) return;
+    const isWithoutProof = deal.status === "FUNDED";
     confirmAction(
-      "Release Escrow Funds",
-      `Release ${formatKoboToNaira(deal.amount_kobo)} to the seller? This cannot be undone.`,
+      isWithoutProof ? "Release Funds Without Proof?" : "Release Escrow Funds",
+      isWithoutProof
+        ? `The seller hasn't uploaded delivery proof yet. Release ${formatKoboToNaira(deal.amount_kobo)} only if you have already received your item. This cannot be undone.`
+        : `Release ${formatKoboToNaira(deal.amount_kobo)} to the seller? This cannot be undone.`,
       () => {
         setActionError(null);
         setActionSuccess(null);
@@ -184,8 +187,7 @@ export default function DealDetailsScreen() {
     (isBuyer && (deal.status === "DRAFT" || deal.status === "PENDING_SELLER_ACCEPTANCE")) ||
     (isSeller && deal.status === "PENDING_SELLER_ACCEPTANCE");
   const canUploadProof = isSeller && deal.status === "FUNDED";
-  const canRelease =
-    isBuyer && (deal.status === "FUNDED" || deal.status === "PROOF_SUBMITTED");
+  const canReleaseWithProof = isBuyer && deal.status === "PROOF_SUBMITTED";
   const canDispute =
     (isBuyer || isSeller) && (deal.status === "FUNDED" || deal.status === "PROOF_SUBMITTED");
 
@@ -266,6 +268,34 @@ export default function DealDetailsScreen() {
             </Card>
           ) : null}
 
+          {isBuyer && deal.status === "FUNDED" ? (
+            <Card>
+              <ThemedText type="smallBold">Delivery Proof Not Yet Uploaded</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                The seller has not uploaded delivery proof yet. You can wait for proof before
+                releasing funds, or proceed without proof if you have already received your item.
+              </ThemedText>
+              <View style={styles.actions}>
+                <Button
+                  label="Wait for Proof (Refresh Status)"
+                  onPress={() => {
+                    setActionError(null);
+                    setActionSuccess(
+                      "Waiting for seller proof. Your funds remain safely locked in escrow."
+                    );
+                    void refetch();
+                  }}
+                  variant="secondary"
+                />
+                <Button
+                  isLoading={releaseDeal.isPending}
+                  label="Proceed Without Proof & Release Funds"
+                  onPress={handleRelease}
+                />
+              </View>
+            </Card>
+          ) : null}
+
           <View style={styles.actions}>
             {canUploadProof ? (
               <Button
@@ -276,7 +306,7 @@ export default function DealDetailsScreen() {
               />
             ) : null}
 
-            {canRelease ? (
+            {canReleaseWithProof ? (
               <Button
                 isLoading={releaseDeal.isPending}
                 label="Confirm Delivery & Release Funds"

@@ -201,6 +201,14 @@ describe("error message formatter", () => {
       formatErrorMessage(new Error("Only the buyer can release funds"), "Fallback"),
       "Only the buyer can release funds"
     );
+    assert.equal(
+      formatErrorMessage(new Error("Cannot release deal from state PENDING_PAYMENT"), "Fallback"),
+      "Funds can only be released after the deal has been funded."
+    );
+    assert.equal(
+      formatErrorMessage({ message: "new row violates row-level security policy" }, "Fallback"),
+      "You don't have permission to perform this action."
+    );
     assert.equal(formatErrorMessage(null, "Fallback error"), "Fallback error");
   });
 });
