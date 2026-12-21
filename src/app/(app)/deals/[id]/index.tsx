@@ -9,6 +9,7 @@ import {
   Platform,
   RefreshControl,
   ScrollView,
+  Share,
   StyleSheet,
   View,
 } from "react-native";
@@ -25,12 +26,14 @@ import { useAuth } from "@/hooks/use-auth";
 import {
   useCancelDeal,
   useInitializePaystackCheckout,
+  useRegenerateDealInvite,
   useReleaseDeal,
 } from "@/hooks/use-deal-mutations";
 import { useDeal, useDealDispute, useDealProofs } from "@/hooks/use-deals";
 import { useTheme } from "@/hooks/use-theme";
 import { formatKoboToNaira } from "@/lib/currency";
 import { formatErrorMessage } from "@/lib/errors";
+import { buildDealInviteUrl } from "@/lib/links";
 import { supabase } from "@/lib/supabase";
 
 function confirmAction(title: string, message: string, onConfirm: () => void) {
@@ -59,9 +62,12 @@ export default function DealDetailsScreen() {
   const releaseDeal = useReleaseDeal();
   const cancelDeal = useCancelDeal();
   const initPaystack = useInitializePaystackCheckout();
+  const regenerateInvite = useRegenerateDealInvite();
 
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const [inviteUrl, setInviteUrl] = useState<string | null>(null);
+  const [isCopied, setIsCopied] = useState(false);
   const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -156,6 +162,44 @@ export default function DealDetailsScreen() {
     }
   };
 
+  const handleGenerateInvite = async () => {
+    if (!deal || regenerateInvite.isPending) return;
+    setActionError(null);
+    setActionSuccess(null);
+    setIsCopied(false);
+    try {
+      const result = await regenerateInvite.mutateAsync(deal.id);
+      const url = buildDealInviteUrl(result.dealId, result.inviteToken);
+      setInviteUrl(url);
+      setActionSuccess("New one-time invite link generated.");
+    } catch (err) {
+      setActionError(formatErrorMessage(err, "Failed to generate invite link"));
+    }
+  };
+
+  const handleShareInvite = async () => {
+    if (!deal || !inviteUrl) return;
+    try {
+      await Share.share({
+        message: `You've been invited to a SafeDeal transaction (${deal.title} — ${formatKoboToNaira(deal.amount_kobo)}): ${inviteUrl}`,
+        url: inviteUrl,
+      });
+    } catch (err) {
+      setActionError(formatErrorMessage(err, "Failed to open share sheet"));
+    }
+  };
+
+  const handleCopyInvite = async () => {
+    if (!inviteUrl) return;
+    if (Platform.OS === "web" && typeof navigator !== "undefined" && navigator.clipboard) {
+      await navigator.clipboard.writeText(inviteUrl);
+      setIsCopied(true);
+      setTimeout(() => setIsCopied(false), 2000);
+      return;
+    }
+    await handleShareInvite();
+  };
+
   if (isLoading) {
     return (
       <ThemedView style={styles.centered}>
@@ -248,6 +292,48 @@ export default function DealDetailsScreen() {
               <ThemedText type="small" style={styles.errorText}>
                 {actionError}
               </ThemedText>
+            </Card>
+          ) : null}
+
+          {isBuyer && deal.status === "PENDING_SELLER_ACCEPTANCE" ? (
+            <Card>
+              <ThemedText type="smallBold">Invite Seller</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                Generate a fresh one-time invite link to share with the seller. Generating a new
+                link replaces any unused previous link.
+              </ThemedText>
+              {inviteUrl ? (
+                <>
+                  <ThemedText selectable type="code">
+                    {inviteUrl}
+                  </ThemedText>
+                  <View style={styles.actions}>
+                    <Button
+                      label="Share Invite Link"
+                      onPress={() => {
+                        void handleShareInvite();
+                      }}
+                    />
+                    {Platform.OS === "web" ? (
+                      <Button
+                        label={isCopied ? "Copied!" : "Copy Invite Link"}
+                        onPress={() => {
+                          void handleCopyInvite();
+                        }}
+                        variant="secondary"
+                      />
+                    ) : null}
+                  </View>
+                </>
+              ) : null}
+              <Button
+                isLoading={regenerateInvite.isPending}
+                label={inviteUrl ? "Generate Another Link" : "Generate Invite Link"}
+                onPress={() => {
+                  void handleGenerateInvite();
+                }}
+                variant={inviteUrl ? "secondary" : "primary"}
+              />
             </Card>
           ) : null}
 

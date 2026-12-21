@@ -183,3 +183,33 @@ export function useInitializePaystackCheckout() {
     },
   });
 }
+
+export function useRegenerateDealInvite() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (
+      dealId: string,
+    ): Promise<{ dealId: string; inviteToken: string; inviteExpiresAt: string | null }> => {
+      const { data, error } = await supabase.rpc("regenerate_deal_invite", {
+        p_deal_id: dealId,
+      });
+
+      if (error) throw error;
+
+      const parsed = submitDealRpcSchema.safeParse(data);
+      if (!parsed.success) {
+        throw new Error("Unexpected response when generating invite link");
+      }
+
+      return {
+        dealId: parsed.data.deal_id,
+        inviteToken: parsed.data.invite_token,
+        inviteExpiresAt: parsed.data.invite_expires_at ?? null,
+      };
+    },
+    onSuccess: (result) => {
+      void queryClient.invalidateQueries({ queryKey: dealKeys.detail(result.dealId) });
+    },
+  });
+}
