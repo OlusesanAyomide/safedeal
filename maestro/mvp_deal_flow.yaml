@@ -1,0 +1,43 @@
+appId: com.safedeal.app
+env:
+  BUYER_EMAIL: ${BUYER_EMAIL:-buyer@test.safedeal}
+  BUYER_PASSWORD: ${BUYER_PASSWORD:-Password123!}
+  DEAL_TITLE: "Maestro E2E Test Gadget"
+  DEAL_AMOUNT: "15000"
+  SELLER_CONTACT: "08031234567"
+  DELIVERY_TERMS: "Deliver via courier within 48 hours"
+---
+- launchApp:
+    clearState: true
+
+# 1. Authenticate as Buyer
+- assertVisible: "Welcome back"
+- tapOn: "you@example.com"
+- inputText: ${BUYER_EMAIL}
+- tapOn: "Enter your password"
+- inputText: ${BUYER_PASSWORD}
+- tapOn: "Sign In"
+
+# 2. Verify Home Dashboard loads
+- assertVisible: "In Escrow (Locked)"
+- tapOn:
+    id: "home-new-deal-btn"
+
+# 3. Create & Submit Deal
+- assertVisible: "Create Deal"
+- tapOn: "e.g. iPhone 15 Pro 256GB"
+- inputText: ${DEAL_TITLE}
+- tapOn: "e.g. 25000 (min ₦1,000)"
+- inputText: ${DEAL_AMOUNT}
+- tapOn: "08031234567 or seller@example.com"
+- inputText: ${SELLER_CONTACT}
+- tapOn: "Waybill to Ikeja within 48 hours of funding"
+- inputText: ${DELIVERY_TERMS}
+- tapOn: "Create & Generate Invite Link"
+
+# 4. Confirm Invite Link Generated & Open Deal Details
+- assertVisible: "Deal Created & Invite Ready"
+- assertVisible: "Share Invite Link"
+- tapOn: "View Deal Details"
+- assertVisible: ${DEAL_TITLE}
+- assertVisible: "Transaction Progress"

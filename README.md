@@ -7,8 +7,8 @@
 ![Paystack](https://img.shields.io/badge/Paystack-Test_Mode_Checkout-00C3F7?style=flat-square)
 ![AppSec](https://img.shields.io/badge/AppSec-HMAC--SHA512_%7C_Double--Entry_Ledger-DC2626?style=flat-square)
 
-> **Development Status:** Early active development (**MVP Architecture & Core UI Shell**).  
-> The Expo Router application shell is initialized. Database schema, atomic PostgreSQL RPCs, Paystack Test Mode integration, and mobile screens are actively in development and labeled accordingly below.
+> **Development Status:** **MVP Implemented** (Milestones 1–3 complete; Milestone 4 hardening & release in progress).  
+> Core database schema, atomic PostgreSQL RPCs, Paystack Test Mode Edge Functions, mobile/web screens, and automated SQL/Deno/client tests are implemented. See [ROADMAP.md](ROADMAP.md) for remaining release & E2E build steps.
 >
 > **Simulation Notice:** SafeDeal demonstrates a P2P **escrow-style transaction workflow using Paystack Test Mode** (simulated payments). Real-money custody and disbursement require separate regulatory and payment-provider licensing.
 
@@ -58,13 +58,13 @@ Alternative paths: `CANCELLED` (from `DRAFT`/`PENDING_SELLER_ACCEPTANCE`), `EXPI
 
 | Layer | Technology | Status |
 | :--- | :--- | :--- |
-| **Mobile & Web** | React Native, Expo, TypeScript, Expo Router (`(auth)`, `(app)`, and `/deal/[id]` invite route) + **Expo Web** + Universal/App Links | Core shell initialized; route groups & deep links in development |
-| **UI & Forms** | React Native `StyleSheet`, `react-hook-form` + `zod` (Naira & Nigerian phone validation) | In development |
-| **Data Fetching** | TanStack Query (`@tanstack/react-query`) | In development |
-| **Backend & Database** | Supabase (PostgreSQL, Row-Level Security, Atomic RPCs, Edge Functions, Private Storage) | In development |
-| **Session & Media** | `expo-secure-store` (JWT storage), `expo-image-picker` (delivery proof) | In development |
-| **Payments** | Paystack Test Mode (Checkout + Edge Function HMAC-SHA512 webhook + `/transaction/verify`) | In development |
-| **Testing & Builds** | SQL/RPC concurrency & IDOR tests, Maestro E2E, EAS Build | In development |
+| **Mobile & Web** | React Native, Expo, TypeScript, Expo Router (`(auth)`, `(app)`, and `/deal/[id]` invite route) + **Expo Web** + Universal/App Links | Implemented (`app.json` + `.well-known` configured) |
+| **UI & Forms** | React Native `StyleSheet`, `react-hook-form` + `zod` (Naira & Nigerian phone validation) | Implemented & unit-tested |
+| **Data Fetching** | TanStack Query (`@tanstack/react-query`) | Implemented |
+| **Backend & Database** | Supabase (PostgreSQL, Row-Level Security, Atomic RPCs, Edge Functions, Private Storage) | Implemented (`001`–`009` migrations) |
+| **Session & Media** | `expo-secure-store` (JWT storage), `expo-image-picker` (delivery proof) | Implemented |
+| **Payments** | Paystack Test Mode (Checkout + Edge Function HMAC-SHA512 webhook + `/transaction/verify`) | Deployed & verified |
+| **Testing & Builds** | SQL/RPC concurrency & IDOR tests, Deno tests, Maestro E2E, EAS Build | SQL/Deno/HTTP/Unit tests passing; EAS build pending |
 
 ### Post-MVP Hardening (Planned)
 
@@ -93,13 +93,13 @@ Alternative paths: `CANCELLED` (from `DRAFT`/`PENDING_SELLER_ACCEPTANCE`), `EXPI
 
 | Threat / Attack Vector | Potential Impact | Control / Mitigation | Status |
 | :--- | :--- | :--- | :--- |
-| **Client-side payment spoofing** | Attacker fakes a Paystack callback to mark an unpaid deal as `FUNDED` | Edge Function verifies raw-body `x-paystack-signature` (HMAC-SHA512) + Paystack `/transaction/verify` API | In Development |
-| **Direct client state tampering** | Client attempts `UPDATE deals SET status = 'RELEASED'` | Direct `UPDATE` revoked; transitions restricted to row-locked PostgreSQL RPCs | In Development |
-| **Concurrent / duplicate release** | Race condition double-credits seller or duplicates ledger rows | `SELECT ... FOR UPDATE` row lock + strict state-machine check + `UNIQUE(provider_reference)` | In Development |
-| **IDOR / unauthorized deal access** | Third party reads another user's deal or delivery proof | PostgreSQL RLS (`auth.uid()` participant check) + private Storage signed URLs | In Development |
-| **Floating-point rounding drift** | Precision errors in Naira/kobo calculations | All amounts stored and computed in integer kobo (`BIGINT`) | In Development |
-| **Token theft on device** | Session hijacking from plaintext local storage | JWTs stored exclusively in `expo-secure-store` (Keystore / Keychain) | In Development |
-| **Secret leakage in mobile binary** | Extraction of Paystack secret or Supabase service role key | Secrets isolated to Supabase Edge Functions; audited with JADX in hardening phase | Planned |
+| **Client-side payment spoofing** | Attacker fakes a Paystack callback to mark an unpaid deal as `FUNDED` | Edge Function verifies raw-body `x-paystack-signature` (HMAC-SHA512) + Paystack `/transaction/verify` API | Implemented & Tested |
+| **Direct client state tampering** | Client attempts `UPDATE deals SET status = 'RELEASED'` | Direct `UPDATE` revoked; transitions restricted to row-locked PostgreSQL RPCs | Implemented & Tested |
+| **Concurrent / duplicate release** | Race condition double-credits seller or duplicates ledger rows | `SELECT ... FOR UPDATE` row lock + strict state-machine check + `UNIQUE(provider_reference)` | Implemented & Tested |
+| **IDOR / unauthorized deal access** | Third party reads another user's deal or delivery proof | PostgreSQL RLS (`auth.uid()` participant check) + private Storage signed URLs | Implemented & Tested |
+| **Floating-point rounding drift** | Precision errors in Naira/kobo calculations | All amounts stored and computed in integer kobo (`BIGINT`) | Implemented & Tested |
+| **Token theft on device** | Session hijacking from plaintext local storage | JWTs stored exclusively in `expo-secure-store` (Keystore / Keychain) | Implemented |
+| **Secret leakage in mobile binary** | Extraction of Paystack secret or Supabase service role key | Secrets isolated to Supabase Edge Functions; audited with JADX in hardening phase | Isolated (JADX audit planned) |
 
 ---
 

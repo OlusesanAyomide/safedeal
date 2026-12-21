@@ -200,7 +200,7 @@ safedeal/
 * [x] Implement loading, error, and network-failure handling across all mutating actions.
 * [x] Run IDOR & authorization test suite (secondary test account JWTs against REST/RPC endpoints).
 * [ ] Run Maestro E2E tests (`maestro/mvp_deal_flow.yaml`), deploy Expo Web target, and generate EAS preview build.
-* [ ] Finalize `SECURITY.md` (threat model + test evidence) and `README.md`.
+* [x] Finalize `SECURITY.md` (threat model + test evidence) and `README.md`.
 
 ### Milestone 5 (Weeks 9–12 — Post-MVP Hardening, Optional)
 
