@@ -1,0 +1,17 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "APPLE_TEAM_ID.com.safedeal.app"
+        ],
+        "components": [
+          {
+            "/": "/deal/*",
+            "comment": "Matches SafeDeal invite links (/deal/[id]?token=...)"
+          }
+        ]
+      }
+    ]
+  }
+}

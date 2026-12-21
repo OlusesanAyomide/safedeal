@@ -31,3 +31,9 @@ Row level security RLS: adds a filtering layer on each row, so queries are only 
 ## Discriminated Union
 
 This is a special typscript feature that allows a types to be of either on but still has a common property that tells typscript what current type it holds 
+
+## TODO Before Standalone EAS Release (Deep Linking)
+
+- [ ] **iOS (`public/.well-known/apple-app-site-association`):** Replace `APPLE_TEAM_ID` with your 10-character Apple Developer Team ID.
+- [ ] **Android (`public/.well-known/assetlinks.json`):** Replace `REPLACE_WITH_EAS_ANDROID_SHA256_FINGERPRINT` with the SHA-256 certificate fingerprint from your EAS Android keystore (`npx eas-cli@latest credentials`).
+- [ ] **Re-deploy Expo Web:** After updating those files, run `npx expo export --platform web` and `npx eas-cli@latest deploy --prod` so the live `.well-known` endpoints serve your real values.
