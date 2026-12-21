@@ -198,7 +198,7 @@ safedeal/
 
 * [x] Configure iOS Universal Links (`apple-app-site-association`) and Android App Links (`assetlinks.json`) in `app.json` + web hosting so `/deal/[id]?token=...` opens natively when the app is installed and falls back to Expo Web when not.
 * [x] Implement loading, error, and network-failure handling across all mutating actions.
-* [ ] Run IDOR & authorization test suite (secondary test account JWTs against REST/RPC endpoints).
+* [x] Run IDOR & authorization test suite (secondary test account JWTs against REST/RPC endpoints).
 * [ ] Run Maestro E2E tests (`maestro/mvp_deal_flow.yaml`), deploy Expo Web target, and generate EAS preview build.
 * [ ] Finalize `SECURITY.md` (threat model + test evidence) and `README.md`.
 

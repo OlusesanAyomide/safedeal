@@ -52,8 +52,10 @@ jobs:
       - name: Start local Supabase & apply migrations
         run: supabase start
 
-      - name: Run Milestone 1 SQL Verification Suite
-        run: psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -f supabase/tests/001_milestone1_verification.sql
+      - name: Run Milestone 1 & IDOR SQL Verification Suites
+        run: |
+          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -f supabase/tests/001_milestone1_verification.sql
+          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -f supabase/tests/002_idor_and_authz_suite.sql
 
   # 2. Runs ONLY when merged into master: pushes DB migrations, Edge Functions & OTA mobile updates
   deploy:
