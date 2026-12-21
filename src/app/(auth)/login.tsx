@@ -17,6 +17,7 @@ import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { MaxContentWidth, Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
+import { formatErrorMessage } from "@/lib/errors";
 import { supabase } from "@/lib/supabase";
 import { loginSchema, type LoginInput } from "@/lib/validation";
 
@@ -47,13 +48,17 @@ export default function LoginScreen() {
       return;
     }
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email: parsed.data.email,
-      password: parsed.data.password,
-    });
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: parsed.data.email,
+        password: parsed.data.password,
+      });
 
-    if (error) {
-      setFormError(error.message);
+      if (error) {
+        setFormError(formatErrorMessage(error, "Failed to sign in"));
+      }
+    } catch (err) {
+      setFormError(formatErrorMessage(err, "Failed to sign in"));
     }
   };
 

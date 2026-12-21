@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { formatKoboToNaira, MIN_DEAL_KOBO, parseNairaToKobo } from "../currency";
+import { formatErrorMessage } from "../errors";
 import { buildDealInviteUrl } from "../links";
 import { createFailure, createSuccess } from "../results";
 import {
@@ -183,5 +184,23 @@ describe("invite link builder", () => {
         process.env.EXPO_PUBLIC_APP_URL = prev;
       }
     }
+  });
+});
+
+describe("error message formatter", () => {
+  it("normalizes network errors and preserves readable domain errors", () => {
+    assert.equal(
+      formatErrorMessage(new TypeError("Network request failed"), "Fallback"),
+      "Network connection issue. Check your internet and try again."
+    );
+    assert.equal(
+      formatErrorMessage({ message: "Failed to fetch" }, "Fallback"),
+      "Network connection issue. Check your internet and try again."
+    );
+    assert.equal(
+      formatErrorMessage(new Error("Only the buyer can release funds"), "Fallback"),
+      "Only the buyer can release funds"
+    );
+    assert.equal(formatErrorMessage(null, "Fallback error"), "Fallback error");
   });
 });

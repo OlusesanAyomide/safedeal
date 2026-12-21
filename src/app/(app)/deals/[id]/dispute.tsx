@@ -21,6 +21,7 @@ import { MaxContentWidth, Spacing } from "@/constants/theme";
 import { useRaiseDispute } from "@/hooks/use-deal-mutations";
 import { useDeal, useDealDispute } from "@/hooks/use-deals";
 import { useTheme } from "@/hooks/use-theme";
+import { formatErrorMessage } from "@/lib/errors";
 import { raiseDisputeSchema, type RaiseDisputeInput } from "@/lib/validation";
 
 export default function DealDisputeScreen() {
@@ -44,6 +45,7 @@ export default function DealDisputeScreen() {
   });
 
   const onSubmit = async (rawValues: RaiseDisputeInput) => {
+    if (raiseDispute.isPending) return;
     if (!id) {
       setFormError("Deal ID is missing");
       return;
@@ -65,7 +67,7 @@ export default function DealDisputeScreen() {
       await raiseDispute.mutateAsync({ dealId: id, ...parsed.data });
       router.back();
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Failed to raise dispute");
+      setFormError(formatErrorMessage(err, "Failed to raise dispute"));
     }
   };
 

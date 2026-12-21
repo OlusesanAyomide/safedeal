@@ -20,6 +20,7 @@ import { Card } from "@/components/ui/Card";
 import { MaxContentWidth, Spacing } from "@/constants/theme";
 import { useSubmitDeliveryProof } from "@/hooks/use-deal-mutations";
 import { useTheme } from "@/hooks/use-theme";
+import { formatErrorMessage } from "@/lib/errors";
 import { supabase } from "@/lib/supabase";
 import { deliveryProofSchema } from "@/lib/validation";
 
@@ -74,11 +75,12 @@ export default function DeliveryProofScreen() {
         setSelectedAsset(result.assets[0]);
       }
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Failed to select image");
+      setFormError(formatErrorMessage(err, "Failed to select image"));
     }
   };
 
   const onSubmit = async (values: ProofFormValues) => {
+    if (isUploading || submitProof.isPending) return;
     if (!id) {
       setFormError("Deal ID is missing");
       return;
@@ -108,6 +110,9 @@ export default function DeliveryProofScreen() {
       }
 
       const fileResponse = await fetch(selectedAsset.uri);
+      if (!fileResponse.ok) {
+        throw new Error("Unable to read selected image file.");
+      }
       const arrayBuffer = await fileResponse.arrayBuffer();
 
       const { error: uploadError } = await supabase.storage
@@ -126,7 +131,7 @@ export default function DeliveryProofScreen() {
 
       router.back();
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Failed to upload delivery proof");
+      setFormError(formatErrorMessage(err, "Failed to upload delivery proof"));
     } finally {
       setIsUploading(false);
     }

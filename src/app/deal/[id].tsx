@@ -21,6 +21,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useAcceptDeal } from "@/hooks/use-deal-mutations";
 import { useTheme } from "@/hooks/use-theme";
 import { formatKoboToNaira } from "@/lib/currency";
+import { formatErrorMessage } from "@/lib/errors";
 import { supabase } from "@/lib/supabase";
 import { loginSchema } from "@/lib/validation";
 import type { Deal, InvitePreview } from "@/types/deals";
@@ -62,6 +63,7 @@ export default function PublicDealInviteScreen() {
   });
 
   const handleInlineSignIn = async () => {
+    if (isSigningIn) return;
     setAuthError(null);
     const parsed = loginSchema.safeParse({ email, password });
     if (!parsed.success) {
@@ -75,14 +77,16 @@ export default function PublicDealInviteScreen() {
         email: parsed.data.email,
         password: parsed.data.password,
       });
-      if (error) setAuthError(error.message);
+      if (error) setAuthError(formatErrorMessage(error, "Failed to sign in"));
+    } catch (err) {
+      setAuthError(formatErrorMessage(err, "Failed to sign in"));
     } finally {
       setIsSigningIn(false);
     }
   };
 
   const handleAccept = async () => {
-    if (!id) return;
+    if (!id || acceptDeal.isPending) return;
     setAcceptError(null);
     try {
       const deal = await acceptDeal.mutateAsync({
@@ -91,7 +95,7 @@ export default function PublicDealInviteScreen() {
       });
       setAcceptedDeal(deal);
     } catch (err) {
-      setAcceptError(err instanceof Error ? err.message : "Failed to accept deal");
+      setAcceptError(formatErrorMessage(err, "Failed to accept deal"));
     }
   };
 
@@ -197,8 +201,11 @@ export default function PublicDealInviteScreen() {
           ) : previewError || !preview ? (
             <Card style={styles.errorCard}>
               <ThemedText type="small" style={styles.errorText}>
-                {previewError instanceof Error
-                  ? previewError.message
+                {previewError
+                  ? formatErrorMessage(
+                      previewError,
+                      "Unable to load deal invite. It may have expired or already been accepted."
+                    )
                   : "Unable to load deal invite. It may have expired or already been accepted."}
               </ThemedText>
             </Card>

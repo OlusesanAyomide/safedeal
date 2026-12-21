@@ -17,6 +17,7 @@ import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { MaxContentWidth, Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
+import { formatErrorMessage } from "@/lib/errors";
 import { supabase } from "@/lib/supabase";
 import { registerSchema, type RegisterInput } from "@/lib/validation";
 
@@ -54,24 +55,30 @@ export default function RegisterScreen() {
       return;
     }
 
-    const { data, error } = await supabase.auth.signUp({
-      email: parsed.data.email,
-      password: parsed.data.password,
-      options: {
-        data: {
-          full_name: parsed.data.fullName,
-          phone: parsed.data.phone,
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email: parsed.data.email,
+        password: parsed.data.password,
+        options: {
+          data: {
+            full_name: parsed.data.fullName,
+            phone: parsed.data.phone,
+          },
         },
-      },
-    });
+      });
 
-    if (error) {
-      setFormError(error.message);
-      return;
-    }
+      if (error) {
+        setFormError(formatErrorMessage(error, "Failed to create account"));
+        return;
+      }
 
-    if (!data.session) {
-      setInfoMessage("Account created. Check your email to confirm your address before signing in.");
+      if (!data.session) {
+        setInfoMessage(
+          "Account created. Check your email to confirm your address before signing in."
+        );
+      }
+    } catch (err) {
+      setFormError(formatErrorMessage(err, "Failed to create account"));
     }
   };
 

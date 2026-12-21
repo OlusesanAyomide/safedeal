@@ -21,6 +21,7 @@ import { MaxContentWidth, Spacing } from "@/constants/theme";
 import { useCreateAndSubmitDeal } from "@/hooks/use-deal-mutations";
 import { useTheme } from "@/hooks/use-theme";
 import { formatKoboToNaira } from "@/lib/currency";
+import { formatErrorMessage } from "@/lib/errors";
 import { buildDealInviteUrl } from "@/lib/links";
 import { createDealSchema, type CreateDealFormInput } from "@/lib/validation";
 import type { SubmitDealResult } from "@/types/deals";
@@ -97,7 +98,7 @@ export default function CreateDealScreen() {
       const result = await createDeal.mutateAsync(parsed.data);
       setSubmitted(result);
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Failed to create deal");
+      setFormError(formatErrorMessage(err, "Failed to create deal"));
     }
   };
 
@@ -113,7 +114,7 @@ export default function CreateDealScreen() {
         url: inviteUrl,
       });
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Failed to open share sheet");
+      setFormError(formatErrorMessage(err, "Failed to open share sheet"));
     }
   };
 

@@ -30,6 +30,7 @@ import {
 import { useDeal, useDealDispute, useDealProofs } from "@/hooks/use-deals";
 import { useTheme } from "@/hooks/use-theme";
 import { formatKoboToNaira } from "@/lib/currency";
+import { formatErrorMessage } from "@/lib/errors";
 import { supabase } from "@/lib/supabase";
 
 function confirmAction(title: string, message: string, onConfirm: () => void) {
@@ -60,6 +61,7 @@ export default function DealDetailsScreen() {
   const initPaystack = useInitializePaystackCheckout();
 
   const [actionError, setActionError] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -73,6 +75,9 @@ export default function DealDetailsScreen() {
           .createSignedUrl(proof.storage_path, 3600);
         if (signError) {
           console.error("[DealDetails] Failed to sign proof URL:", signError);
+          if (isMounted) {
+            setActionError((prev) => prev ?? "Unable to load one or more delivery proof photos.");
+          }
           continue;
         }
         if (data?.signedUrl) {
@@ -90,32 +95,45 @@ export default function DealDetailsScreen() {
   }, [proofs]);
 
   const handleRelease = () => {
-    if (!deal) return;
+    if (!deal || releaseDeal.isPending) return;
     confirmAction(
       "Release Escrow Funds",
       `Release ${formatKoboToNaira(deal.amount_kobo)} to the seller? This cannot be undone.`,
       () => {
         setActionError(null);
-        void releaseDeal.mutateAsync(deal.id).catch((err) => {
-          setActionError(err instanceof Error ? err.message : "Failed to release funds");
-        });
+        setActionSuccess(null);
+        void releaseDeal
+          .mutateAsync(deal.id)
+          .then(() => {
+            setActionSuccess("Funds released to the seller.");
+          })
+          .catch((err) => {
+            setActionError(formatErrorMessage(err, "Failed to release funds"));
+          });
       }
     );
   };
 
   const handleCancel = () => {
-    if (!deal) return;
+    if (!deal || cancelDeal.isPending) return;
     confirmAction("Cancel Deal", "Are you sure you want to cancel this deal?", () => {
       setActionError(null);
-      void cancelDeal.mutateAsync(deal.id).catch((err) => {
-        setActionError(err instanceof Error ? err.message : "Failed to cancel deal");
-      });
+      setActionSuccess(null);
+      void cancelDeal
+        .mutateAsync(deal.id)
+        .then(() => {
+          setActionSuccess("Deal cancelled.");
+        })
+        .catch((err) => {
+          setActionError(formatErrorMessage(err, "Failed to cancel deal"));
+        });
     });
   };
 
   const handlePaystackCheckout = async () => {
-    if (!deal) return;
+    if (!deal || initPaystack.isPending) return;
     setActionError(null);
+    setActionSuccess(null);
     try {
       const callbackUrl = Linking.createURL(`/deals/${deal.id}`);
       const { authorization_url } = await initPaystack.mutateAsync({
@@ -131,7 +149,7 @@ export default function DealDetailsScreen() {
       await WebBrowser.openAuthSessionAsync(authorization_url, callbackUrl);
       await refetch();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Failed to start Paystack checkout");
+      setActionError(formatErrorMessage(err, "Failed to start Paystack checkout"));
     }
   };
 
@@ -214,6 +232,14 @@ export default function DealDetailsScreen() {
               </>
             ) : null}
           </Card>
+
+          {actionSuccess ? (
+            <Card style={styles.successCard}>
+              <ThemedText type="small" style={styles.successText}>
+                {actionSuccess}
+              </ThemedText>
+            </Card>
+          ) : null}
 
           {actionError ? (
             <Card style={styles.errorCard}>
@@ -339,4 +365,6 @@ const styles = StyleSheet.create({
   proofImage: { width: "100%", height: 200, borderRadius: 10 },
   errorCard: { borderColor: "#DC2626" },
   errorText: { color: "#DC2626" },
+  successCard: { borderColor: "#15803D" },
+  successText: { color: "#15803D" },
 });

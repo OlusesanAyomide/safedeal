@@ -25,6 +25,7 @@ import {
 } from "@/hooks/use-mediator";
 import { useTheme } from "@/hooks/use-theme";
 import { formatKoboToNaira } from "@/lib/currency";
+import { formatErrorMessage } from "@/lib/errors";
 import { resolveDisputeSchema } from "@/lib/validation";
 
 function MediatorDealCard({ item }: { item: DisputedDealItem }) {
@@ -39,6 +40,7 @@ function MediatorDealCard({ item }: { item: DisputedDealItem }) {
   const { deal, dispute } = item;
 
   const handleResolve = async (decision: "RESOLVED_RELEASE" | "RESOLVED_REFUND") => {
+    if (resolveDispute.isPending || completeRefund.isPending) return;
     setError(null);
     const parsed = resolveDisputeSchema.safeParse({
       decision,
@@ -54,11 +56,12 @@ function MediatorDealCard({ item }: { item: DisputedDealItem }) {
       await resolveDispute.mutateAsync({ dealId: deal.id, ...parsed.data });
       setNotes("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to resolve dispute");
+      setError(formatErrorMessage(err, "Failed to resolve dispute"));
     }
   };
 
   const handleCompleteRefund = async () => {
+    if (resolveDispute.isPending || completeRefund.isPending) return;
     setError(null);
     try {
       await completeRefund.mutateAsync({
@@ -67,7 +70,7 @@ function MediatorDealCard({ item }: { item: DisputedDealItem }) {
       });
       setNotes("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to complete refund");
+      setError(formatErrorMessage(err, "Failed to complete refund"));
     }
   };
 
