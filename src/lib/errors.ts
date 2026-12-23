@@ -43,6 +43,14 @@ const USER_FRIENDLY_MAPPINGS: { match: string; message: string }[] = [
     message: "This invite link is invalid or has expired. Ask the buyer for a new link.",
   },
   {
+    match: "deal deadline has expired",
+    message: "This deal has passed its confirmation deadline and can no longer be accepted.",
+  },
+  {
+    match: "deal deadline has not passed yet",
+    message: "This deal cannot be expired before its confirmation deadline.",
+  },
+  {
     match: "row-level security",
     message: "You don't have permission to perform this action.",
   },
