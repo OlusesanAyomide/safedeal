@@ -73,9 +73,9 @@ export default function LoginScreen() {
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled">
             <View style={styles.header}>
-              <ThemedText type="subtitle">Welcome back</ThemedText>
+              <ThemedText type="subtitle">Sign in</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
-                Sign in to manage your SafeDeal transactions
+                Enter your email and password to access your account.
               </ThemedText>
             </View>
 
@@ -88,7 +88,7 @@ export default function LoginScreen() {
             ) : null}
 
             <View style={styles.field}>
-              <ThemedText type="smallBold">Email</ThemedText>
+              <ThemedText type="smallBold">Email address</ThemedText>
               <Controller
                 control={control}
                 name="email"
@@ -103,10 +103,7 @@ export default function LoginScreen() {
                     placeholderTextColor={theme.textSecondary}
                     style={[
                       styles.input,
-                      {
-                        backgroundColor: theme.backgroundElement,
-                        color: theme.text,
-                      },
+                      { borderColor: theme.backgroundSelected, color: theme.text },
                     ]}
                     value={value}
                   />
@@ -135,10 +132,7 @@ export default function LoginScreen() {
                     secureTextEntry
                     style={[
                       styles.input,
-                      {
-                        backgroundColor: theme.backgroundElement,
-                        color: theme.text,
-                      },
+                      { borderColor: theme.backgroundSelected, color: theme.text },
                     ]}
                     value={value}
                   />
@@ -151,35 +145,39 @@ export default function LoginScreen() {
               ) : null}
             </View>
 
-            <Pressable
-              disabled={isSubmitting}
-              onPress={() => {
-                void handleSubmit(onSubmit)();
-              }}
-              style={[
-                styles.button,
-                { backgroundColor: theme.text, opacity: isSubmitting ? 0.6 : 1 },
-              ]}>
-              {isSubmitting ? (
-                <ActivityIndicator color={theme.background} />
-              ) : (
-                <ThemedText type="smallBold" style={{ color: theme.background }}>
-                  Sign In
-                </ThemedText>
-              )}
-            </Pressable>
+            <View style={styles.bottomActions}>
+              <Pressable
+                disabled={isSubmitting}
+                onPress={() => {
+                  void handleSubmit(onSubmit)();
+                }}
+                style={[
+                  styles.button,
+                  { backgroundColor: theme.primary, opacity: isSubmitting ? 0.6 : 1 },
+                ]}>
+                {isSubmitting ? (
+                  <ActivityIndicator color={theme.primaryText} />
+                ) : (
+                  <ThemedText type="smallBold" style={{ color: theme.primaryText }}>
+                    Sign in
+                  </ThemedText>
+                )}
+              </Pressable>
 
-            <View style={styles.footer}>
-              <ThemedText type="small" themeColor="textSecondary">
-                Don&apos;t have an account?{" "}
-              </ThemedText>
-              <Link
-                href={{
-                  pathname: "/(auth)/register",
-                  params: redirect ? { redirect } : undefined,
-                }}>
-                <ThemedText type="linkPrimary">Create one</ThemedText>
-              </Link>
+              <View style={styles.footer}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  New here?{" "}
+                </ThemedText>
+                <Link
+                  href={{
+                    pathname: "/(auth)/register",
+                    params: redirect ? { redirect } : undefined,
+                  }}>
+                  <ThemedText style={{ color: theme.primary }} type="smallBold">
+                    Create an account
+                  </ThemedText>
+                </Link>
+              </View>
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
@@ -199,28 +197,28 @@ const styles = StyleSheet.create({
   keyboardView: { flex: 1 },
   scrollContent: {
     flexGrow: 1,
-    justifyContent: "center",
     padding: Spacing.four,
     gap: Spacing.three,
   },
-  header: { gap: Spacing.one, marginBottom: Spacing.two },
+  header: { gap: Spacing.one, marginBottom: Spacing.two, marginTop: Spacing.three },
   field: { gap: Spacing.one },
   input: {
-    borderRadius: 10,
+    borderRadius: 12,
+    borderWidth: 1,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two + 4,
-    fontSize: 16,
+    fontSize: 15,
   },
+  bottomActions: { marginTop: "auto", gap: Spacing.two, paddingTop: Spacing.three },
   button: {
-    borderRadius: 10,
+    borderRadius: 12,
     paddingVertical: Spacing.three,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: Spacing.one,
   },
   errorBanner: {
-    backgroundColor: "rgba(220, 38, 38, 0.12)",
-    borderRadius: 10,
+    backgroundColor: "rgba(220, 38, 38, 0.1)",
+    borderRadius: 12,
     padding: Spacing.three,
   },
   errorText: { color: "#DC2626" },
@@ -228,6 +226,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    marginTop: Spacing.two,
+    marginTop: Spacing.one,
   },
 });

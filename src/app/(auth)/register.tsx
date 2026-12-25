@@ -25,7 +25,7 @@ export default function RegisterScreen() {
   const theme = useTheme();
   const { redirect } = useLocalSearchParams<{ redirect?: string }>();
   const [formError, setFormError] = useState<string | null>(null);
-  const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [needsEmailVerification, setNeedsEmailVerification] = useState(false);
 
   const {
     control,
@@ -38,7 +38,6 @@ export default function RegisterScreen() {
 
   const onSubmit = async (rawValues: RegisterInput) => {
     setFormError(null);
-    setInfoMessage(null);
     const parsed = registerSchema.safeParse(rawValues);
 
     if (!parsed.success) {
@@ -74,14 +73,44 @@ export default function RegisterScreen() {
       }
 
       if (!data.session) {
-        setInfoMessage(
-          "Account created. Check your email to confirm your address before signing in."
-        );
+        setNeedsEmailVerification(true);
       }
     } catch (err) {
       setFormError(formatErrorMessage(err, "Failed to create account"));
     }
   };
+
+  if (needsEmailVerification) {
+    return (
+      <ThemedView style={styles.container}>
+        <SafeAreaView style={styles.safeArea}>
+          <View style={styles.scrollContent}>
+            <View style={styles.header}>
+              <ThemedText type="subtitle">Verify your email</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                We sent a verification link to the email address you entered. Open the link in your
+                inbox, then come back here to sign in.
+              </ThemedText>
+            </View>
+            <View style={styles.bottomActions}>
+              <Link
+                asChild
+                href={{
+                  pathname: "/(auth)/login",
+                  params: redirect ? { redirect } : undefined,
+                }}>
+                <Pressable style={[styles.button, { backgroundColor: theme.primary }]}>
+                  <ThemedText type="smallBold" style={{ color: theme.primaryText }}>
+                    I&apos;ve verified my email
+                  </ThemedText>
+                </Pressable>
+              </Link>
+            </View>
+          </View>
+        </SafeAreaView>
+      </ThemedView>
+    );
+  }
 
   return (
     <ThemedView style={styles.container}>
@@ -93,9 +122,10 @@ export default function RegisterScreen() {
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled">
             <View style={styles.header}>
-              <ThemedText type="subtitle">Create account</ThemedText>
+              <ThemedText type="subtitle">Create your account</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
-                Join SafeDeal for protected peer-to-peer Naira deals
+                Use your email address and create a password. We&apos;ll send you a link to verify
+                your email.
               </ThemedText>
             </View>
 
@@ -103,14 +133,6 @@ export default function RegisterScreen() {
               <View style={styles.errorBanner}>
                 <ThemedText type="small" style={styles.errorText}>
                   {formError}
-                </ThemedText>
-              </View>
-            ) : null}
-
-            {infoMessage ? (
-              <View style={styles.infoBanner}>
-                <ThemedText type="small" style={styles.infoText}>
-                  {infoMessage}
                 </ThemedText>
               </View>
             ) : null}
@@ -129,7 +151,7 @@ export default function RegisterScreen() {
                     placeholderTextColor={theme.textSecondary}
                     style={[
                       styles.input,
-                      { backgroundColor: theme.backgroundElement, color: theme.text },
+                      { borderColor: theme.backgroundSelected, color: theme.text },
                     ]}
                     value={value}
                   />
@@ -143,7 +165,7 @@ export default function RegisterScreen() {
             </View>
 
             <View style={styles.field}>
-              <ThemedText type="smallBold">Email</ThemedText>
+              <ThemedText type="smallBold">Email address</ThemedText>
               <Controller
                 control={control}
                 name="email"
@@ -158,7 +180,7 @@ export default function RegisterScreen() {
                     placeholderTextColor={theme.textSecondary}
                     style={[
                       styles.input,
-                      { backgroundColor: theme.backgroundElement, color: theme.text },
+                      { borderColor: theme.backgroundSelected, color: theme.text },
                     ]}
                     value={value}
                   />
@@ -182,11 +204,11 @@ export default function RegisterScreen() {
                     keyboardType="phone-pad"
                     onBlur={onBlur}
                     onChangeText={onChange}
-                    placeholder="08031234567"
+                    placeholder="0803 123 4567"
                     placeholderTextColor={theme.textSecondary}
                     style={[
                       styles.input,
-                      { backgroundColor: theme.backgroundElement, color: theme.text },
+                      { borderColor: theme.backgroundSelected, color: theme.text },
                     ]}
                     value={value ?? ""}
                   />
@@ -210,12 +232,12 @@ export default function RegisterScreen() {
                     autoComplete="new-password"
                     onBlur={onBlur}
                     onChangeText={onChange}
-                    placeholder="At least 8 characters"
+                    placeholder="Create a password (min 8 chars)"
                     placeholderTextColor={theme.textSecondary}
                     secureTextEntry
                     style={[
                       styles.input,
-                      { backgroundColor: theme.backgroundElement, color: theme.text },
+                      { borderColor: theme.backgroundSelected, color: theme.text },
                     ]}
                     value={value}
                   />
@@ -228,35 +250,39 @@ export default function RegisterScreen() {
               ) : null}
             </View>
 
-            <Pressable
-              disabled={isSubmitting}
-              onPress={() => {
-                void handleSubmit(onSubmit)();
-              }}
-              style={[
-                styles.button,
-                { backgroundColor: theme.text, opacity: isSubmitting ? 0.6 : 1 },
-              ]}>
-              {isSubmitting ? (
-                <ActivityIndicator color={theme.background} />
-              ) : (
-                <ThemedText type="smallBold" style={{ color: theme.background }}>
-                  Create Account
-                </ThemedText>
-              )}
-            </Pressable>
+            <View style={styles.bottomActions}>
+              <Pressable
+                disabled={isSubmitting}
+                onPress={() => {
+                  void handleSubmit(onSubmit)();
+                }}
+                style={[
+                  styles.button,
+                  { backgroundColor: theme.primary, opacity: isSubmitting ? 0.6 : 1 },
+                ]}>
+                {isSubmitting ? (
+                  <ActivityIndicator color={theme.primaryText} />
+                ) : (
+                  <ThemedText type="smallBold" style={{ color: theme.primaryText }}>
+                    Create account
+                  </ThemedText>
+                )}
+              </Pressable>
 
-            <View style={styles.footer}>
-              <ThemedText type="small" themeColor="textSecondary">
-                Already have an account?{" "}
-              </ThemedText>
-              <Link
-                href={{
-                  pathname: "/(auth)/login",
-                  params: redirect ? { redirect } : undefined,
-                }}>
-                <ThemedText type="linkPrimary">Sign in</ThemedText>
-              </Link>
+              <View style={styles.footer}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Already have an account?{" "}
+                </ThemedText>
+                <Link
+                  href={{
+                    pathname: "/(auth)/login",
+                    params: redirect ? { redirect } : undefined,
+                  }}>
+                  <ThemedText style={{ color: theme.primary }} type="smallBold">
+                    Sign in
+                  </ThemedText>
+                </Link>
+              </View>
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
@@ -276,41 +302,35 @@ const styles = StyleSheet.create({
   keyboardView: { flex: 1 },
   scrollContent: {
     flexGrow: 1,
-    justifyContent: "center",
     padding: Spacing.four,
     gap: Spacing.three,
   },
-  header: { gap: Spacing.one, marginBottom: Spacing.two },
+  header: { gap: Spacing.one, marginBottom: Spacing.two, marginTop: Spacing.three },
   field: { gap: Spacing.one },
   input: {
-    borderRadius: 10,
+    borderRadius: 12,
+    borderWidth: 1,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two + 4,
-    fontSize: 16,
+    fontSize: 15,
   },
+  bottomActions: { marginTop: "auto", gap: Spacing.two, paddingTop: Spacing.three },
   button: {
-    borderRadius: 10,
+    borderRadius: 12,
     paddingVertical: Spacing.three,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: Spacing.one,
   },
   errorBanner: {
-    backgroundColor: "rgba(220, 38, 38, 0.12)",
-    borderRadius: 10,
+    backgroundColor: "rgba(220, 38, 38, 0.1)",
+    borderRadius: 12,
     padding: Spacing.three,
   },
   errorText: { color: "#DC2626" },
-  infoBanner: {
-    backgroundColor: "rgba(22, 163, 74, 0.12)",
-    borderRadius: 10,
-    padding: Spacing.three,
-  },
-  infoText: { color: "#15803D" },
   footer: {
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    marginTop: Spacing.two,
+    marginTop: Spacing.one,
   },
 });
