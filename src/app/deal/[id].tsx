@@ -15,7 +15,6 @@ import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { StatusBadge } from "@/components/ui/StatusBadge";
 import { MaxContentWidth, Spacing } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
 import { useAcceptDeal } from "@/hooks/use-deal-mutations";
@@ -102,7 +101,7 @@ export default function PublicDealInviteScreen() {
   if (isAuthLoading) {
     return (
       <ThemedView style={styles.centered}>
-        <ActivityIndicator color={theme.text} />
+        <ActivityIndicator color={theme.primary} />
       </ThemedView>
     );
   }
@@ -111,7 +110,9 @@ export default function PublicDealInviteScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <ThemedText type="subtitle">SafeDeal Invite</ThemedText>
+          <ThemedText style={{ color: theme.primary }} type="smallBold">
+            SafeDeal
+          </ThemedText>
 
           {!inviteToken ? (
             <Card style={styles.errorCard}>
@@ -124,7 +125,7 @@ export default function PublicDealInviteScreen() {
             <Card>
               <ThemedText type="smallBold">Sign in to view & accept this deal</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
-                Authentication is required to verify your identity before previewing deal terms.
+                Authentication verifies your identity before showing the deal terms.
               </ThemedText>
 
               {authError ? (
@@ -153,10 +154,8 @@ export default function PublicDealInviteScreen() {
               />
               <Button
                 isLoading={isSigningIn}
-                label="Sign In & Continue"
-                onPress={() => {
-                  void handleInlineSignIn();
-                }}
+                label="Sign in & continue"
+                onPress={() => void handleInlineSignIn()}
               />
               <View style={styles.authLinks}>
                 <ThemedText type="small" themeColor="textSecondary">
@@ -174,35 +173,35 @@ export default function PublicDealInviteScreen() {
               </View>
             </Card>
           ) : acceptedDeal ? (
-            <Card>
-              <StatusBadge status={acceptedDeal.status} />
-              <ThemedText type="smallBold">Deal Terms Accepted</ThemedText>
+            <View style={styles.section}>
+              <ThemedText type="subtitle">Waiting for the buyer to pay</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
-                The buyer has been notified to fund {formatKoboToNaira(acceptedDeal.amount_kobo)}{" "}
-                into escrow.
+                You accepted the terms. Don&apos;t send the item yet.
               </ThemedText>
+              <Card>
+                <ThemedText type="small">
+                  We&apos;ll show {formatKoboToNaira(acceptedDeal.amount_kobo)} as funded once
+                  payment arrives.
+                </ThemedText>
+              </Card>
               <Button
-                label="Open Deal Details"
-                onPress={() =>
-                  router.replace({
-                    pathname: "/(app)/deals/[id]",
-                    params: { id: acceptedDeal.id },
-                  })
-                }
+                label="Back to home"
+                onPress={() => router.replace("/(app)/(tabs)")}
+                variant="outline"
               />
               {Platform.OS === "web" ? (
-                <Card style={styles.installBanner}>
+                <Card>
                   <ThemedText type="smallBold">Get the SafeDeal Mobile App</ThemedText>
                   <ThemedText type="small" themeColor="textSecondary">
-                    Install SafeDeal on iOS or Android for push alerts, camera proof uploads, and
-                    full transaction history.
+                    Install SafeDeal on iOS or Android for camera proof uploads and full deal
+                    history.
                   </ThemedText>
                 </Card>
               ) : null}
-            </Card>
+            </View>
           ) : isPreviewLoading ? (
             <View style={styles.centered}>
-              <ActivityIndicator color={theme.text} />
+              <ActivityIndicator color={theme.primary} />
             </View>
           ) : previewError || !preview ? (
             <Card style={styles.errorCard}>
@@ -216,37 +215,52 @@ export default function PublicDealInviteScreen() {
               </ThemedText>
             </Card>
           ) : (
-            <Card>
-              <View style={styles.rowBetween}>
-                <ThemedText type="smallBold">Invited by {preview.buyer_name}</ThemedText>
-                <StatusBadge status={preview.status} />
-              </View>
-              <ThemedText type="subtitle">{preview.title}</ThemedText>
-              <ThemedText type="default">{formatKoboToNaira(preview.amount_kobo)}</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                Confirmation deadline: {new Date(preview.confirmation_deadline).toLocaleString()}
+            <View style={styles.section}>
+              <ThemedText type="subtitle">
+                {preview.buyer_name} wants to buy from you
               </ThemedText>
-              <ThemedText type="smallBold">Delivery Terms</ThemedText>
-              <ThemedText type="small">{preview.delivery_terms}</ThemedText>
-              {preview.description ? (
-                <>
-                  <ThemedText type="smallBold">Description</ThemedText>
-                  <ThemedText type="small">{preview.description}</ThemedText>
-                </>
-              ) : null}
+
+              <Card>
+                <ThemedText type="smallBold">{preview.title}</ThemedText>
+                <ThemedText style={styles.amountHero} type="subtitle">
+                  {formatKoboToNaira(preview.amount_kobo)}
+                </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {preview.delivery_terms}
+                </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Payment due by {new Date(preview.confirmation_deadline).toLocaleDateString()}.
+                  After that, the deal expires.
+                </ThemedText>
+              </Card>
+
+              <View style={styles.protectionList}>
+                <ThemedText type="smallBold">How your money is protected</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  1. You accept the terms.
+                </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  2. {preview.buyer_name} pays SafeDeal, not you. Send the item once the deal shows
+                  as funded.
+                </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  3. You upload proof of delivery, and the money is released to you after
+                  confirmation.
+                </ThemedText>
+              </View>
+
               {acceptError ? (
                 <ThemedText type="small" style={styles.errorText}>
                   {acceptError}
                 </ThemedText>
               ) : null}
+
               <Button
                 isLoading={acceptDeal.isPending}
-                label="Accept Deal Terms"
-                onPress={() => {
-                  void handleAccept();
-                }}
+                label="Accept deal terms"
+                onPress={() => void handleAccept()}
               />
-            </Card>
+            </View>
           )}
         </ScrollView>
       </SafeAreaView>
@@ -258,8 +272,10 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   centered: { flex: 1, alignItems: "center", justifyContent: "center", padding: Spacing.four },
   safeArea: { flex: 1, alignSelf: "center", width: "100%", maxWidth: MaxContentWidth },
-  content: { padding: Spacing.four, gap: Spacing.three },
-  rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  content: { padding: Spacing.four, gap: Spacing.three, flexGrow: 1 },
+  section: { gap: Spacing.three, flex: 1 },
+  amountHero: { fontSize: 28, fontWeight: "700" },
+  protectionList: { gap: Spacing.two, marginTop: Spacing.one },
   input: {
     borderRadius: 10,
     paddingHorizontal: Spacing.three,
@@ -267,7 +283,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   authLinks: { flexDirection: "row", justifyContent: "center", alignItems: "center" },
-  installBanner: { marginTop: Spacing.two },
   errorCard: { borderColor: "#DC2626" },
   errorText: { color: "#DC2626" },
 });

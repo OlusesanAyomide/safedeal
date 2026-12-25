@@ -11,6 +11,7 @@ import {
   deliveryProofSchema,
   loginSchema,
   normalizeNigerianPhone,
+  payoutAccountSchema,
   raiseDisputeSchema,
   registerSchema,
   sellerContactSchema,
@@ -160,6 +161,25 @@ describe("form schemas", () => {
 
     const invalid = submitDealRpcSchema.safeParse({ deal: {} });
     assert.equal(invalid.success, false);
+  });
+
+  it("validates payoutAccountSchema with 10-digit NUBAN", () => {
+    assert.equal(
+      payoutAccountSchema.safeParse({
+        bankName: "GTBank",
+        accountNumber: "0123456789",
+        accountName: "Ada Lovelace",
+      }).success,
+      true
+    );
+    assert.equal(
+      payoutAccountSchema.safeParse({
+        bankName: "GTBank",
+        accountNumber: "12345",
+        accountName: "Ada Lovelace",
+      }).success,
+      false
+    );
   });
 });
 

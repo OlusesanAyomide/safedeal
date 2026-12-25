@@ -5,6 +5,7 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -16,23 +17,24 @@ import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { StatusBadge } from "@/components/ui/StatusBadge";
 import { MaxContentWidth, Spacing } from "@/constants/theme";
 import { useRaiseDispute } from "@/hooks/use-deal-mutations";
-import { useDeal, useDealDispute } from "@/hooks/use-deals";
+import { useDealDispute } from "@/hooks/use-deals";
 import { useTheme } from "@/hooks/use-theme";
 import { formatErrorMessage } from "@/lib/errors";
 import { raiseDisputeSchema, type RaiseDisputeInput } from "@/lib/validation";
+
+const REASON_PRESETS = ["Item not received", "Item not as described", "Something else"] as const;
 
 export default function DealDisputeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const theme = useTheme();
 
-  const { data: deal, isLoading: isDealLoading } = useDeal(id);
   const { data: dispute, isLoading: isDisputeLoading } = useDealDispute(id);
   const raiseDispute = useRaiseDispute();
 
+  const [selectedPreset, setSelectedPreset] = useState<string>("Item not received");
   const [formError, setFormError] = useState<string | null>(null);
 
   const {
@@ -52,7 +54,15 @@ export default function DealDisputeScreen() {
     }
 
     setFormError(null);
-    const parsed = raiseDisputeSchema.safeParse(rawValues);
+    const combinedReason = rawValues.reason.trim()
+      ? `${selectedPreset}: ${rawValues.reason.trim()}`
+      : "";
+
+    const parsed = raiseDisputeSchema.safeParse({
+      reason: combinedReason,
+      evidenceNotes: rawValues.evidenceNotes,
+    });
+
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
         const field = issue.path[0];
@@ -67,14 +77,14 @@ export default function DealDisputeScreen() {
       await raiseDispute.mutateAsync({ dealId: id, ...parsed.data });
       router.back();
     } catch (err) {
-      setFormError(formatErrorMessage(err, "Failed to raise dispute"));
+      setFormError(formatErrorMessage(err, "Failed to submit report"));
     }
   };
 
-  if (isDealLoading || isDisputeLoading) {
+  if (isDisputeLoading) {
     return (
       <ThemedView style={styles.centered}>
-        <ActivityIndicator color={theme.text} />
+        <ActivityIndicator color={theme.primary} />
       </ThemedView>
     );
   }
@@ -86,13 +96,6 @@ export default function DealDisputeScreen() {
           behavior={Platform.OS === "ios" ? "padding" : "height"}
           style={styles.flex}>
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            <View style={styles.headerRow}>
-              <Button label="Back" onPress={() => router.back()} variant="secondary" />
-              {deal ? <StatusBadge status={deal.status} /> : null}
-            </View>
-
-            <ThemedText type="subtitle">Dispute Resolution</ThemedText>
-
             {formError ? (
               <Card style={styles.errorCard}>
                 <ThemedText type="small" style={styles.errorText}>
@@ -102,44 +105,54 @@ export default function DealDisputeScreen() {
             ) : null}
 
             {dispute ? (
-              <Card>
-                <ThemedText type="smallBold">Dispute Status: {dispute.status}</ThemedText>
-                <ThemedText type="smallBold" style={styles.label}>
-                  Reason
+              <View style={styles.reviewState}>
+                <ThemedText type="subtitle">We&apos;re reviewing your report</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  The money stays held by SafeDeal while the problem is looked into.
                 </ThemedText>
-                <ThemedText type="small">{dispute.reason}</ThemedText>
-
-                {dispute.evidence_notes ? (
-                  <>
-                    <ThemedText type="smallBold" style={styles.label}>
-                      Evidence Notes
+                <Card>
+                  <ThemedText type="smallBold">Status: {dispute.status}</ThemedText>
+                  <ThemedText type="small">{dispute.reason}</ThemedText>
+                  {dispute.resolution_notes ? (
+                    <ThemedText type="small" themeColor="textSecondary">
+                      Resolution: {dispute.resolution_notes}
                     </ThemedText>
-                    <ThemedText type="small">{dispute.evidence_notes}</ThemedText>
-                  </>
-                ) : null}
-
-                {dispute.resolution_notes ? (
-                  <>
-                    <ThemedText type="smallBold" style={styles.label}>
-                      Mediator Resolution
-                    </ThemedText>
-                    <ThemedText type="small">{dispute.resolution_notes}</ThemedText>
-                  </>
-                ) : (
-                  <ThemedText type="small" themeColor="textSecondary">
-                    A mediator will review the deal terms, delivery proof, and dispute notes.
-                  </ThemedText>
-                )}
-              </Card>
+                  ) : null}
+                </Card>
+                <Button label="Back to home" onPress={() => router.replace("/(app)/(tabs)")} />
+              </View>
             ) : (
               <View style={styles.form}>
-                <ThemedText type="small" themeColor="textSecondary">
-                  Raising a dispute freezes escrow release until a SafeDeal mediator reviews the
-                  evidence.
-                </ThemedText>
+                <ThemedText type="subtitle">Report a problem</ThemedText>
 
                 <View style={styles.field}>
-                  <ThemedText type="smallBold">Dispute Reason</ThemedText>
+                  <ThemedText type="smallBold">What went wrong?</ThemedText>
+                  <View style={styles.presets}>
+                    {REASON_PRESETS.map((preset) => {
+                      const isSelected = selectedPreset === preset;
+                      return (
+                        <Pressable
+                          key={preset}
+                          onPress={() => setSelectedPreset(preset)}
+                          style={[
+                            styles.presetRow,
+                            {
+                              backgroundColor: isSelected ? theme.primary : theme.backgroundElement,
+                            },
+                          ]}>
+                          <ThemedText
+                            style={{ color: isSelected ? theme.primaryText : theme.text }}
+                            type="small">
+                            {preset}
+                          </ThemedText>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View style={styles.field}>
+                  <ThemedText type="smallBold">Tell us what happened</ThemedText>
                   <Controller
                     control={control}
                     name="reason"
@@ -149,7 +162,7 @@ export default function DealDisputeScreen() {
                         numberOfLines={4}
                         onBlur={onBlur}
                         onChangeText={onChange}
-                        placeholder="Describe the issue (at least 10 characters)"
+                        placeholder="Describe the problem"
                         placeholderTextColor={theme.textSecondary}
                         style={[
                           styles.input,
@@ -168,21 +181,20 @@ export default function DealDisputeScreen() {
                 </View>
 
                 <View style={styles.field}>
-                  <ThemedText type="smallBold">Supporting Evidence Notes (optional)</ThemedText>
+                  <ThemedText type="smallBold">Additional details (optional)</ThemedText>
                   <Controller
                     control={control}
                     name="evidenceNotes"
                     render={({ field: { onChange, onBlur, value } }) => (
                       <TextInput
                         multiline
-                        numberOfLines={3}
+                        numberOfLines={2}
                         onBlur={onBlur}
                         onChangeText={onChange}
-                        placeholder="Tracking mismatch, chat reference, or delivery details"
+                        placeholder="Tracking reference or delivery notes"
                         placeholderTextColor={theme.textSecondary}
                         style={[
                           styles.input,
-                          styles.multiline,
                           { backgroundColor: theme.backgroundElement, color: theme.text },
                         ]}
                         value={value ?? ""}
@@ -193,12 +205,10 @@ export default function DealDisputeScreen() {
 
                 <Button
                   isLoading={raiseDispute.isPending}
-                  label="Submit Dispute"
-                  onPress={() => {
-                    void handleSubmit(onSubmit)();
-                  }}
-                  variant="danger"
+                  label="Send report"
+                  onPress={() => void handleSubmit(onSubmit)()}
                 />
+                <Button label="Cancel" onPress={() => router.back()} variant="outline" />
               </View>
             )}
           </ScrollView>
@@ -213,18 +223,19 @@ const styles = StyleSheet.create({
   centered: { flex: 1, alignItems: "center", justifyContent: "center" },
   flex: { flex: 1 },
   safeArea: { flex: 1, alignSelf: "center", width: "100%", maxWidth: MaxContentWidth },
-  content: { padding: Spacing.four, gap: Spacing.three },
-  headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  content: { padding: Spacing.four, gap: Spacing.three, flexGrow: 1 },
   form: { gap: Spacing.three },
+  reviewState: { flex: 1, gap: Spacing.three, justifyContent: "center" },
   field: { gap: Spacing.one },
-  label: { marginTop: Spacing.one },
+  presets: { gap: Spacing.two },
+  presetRow: { borderRadius: 12, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 4 },
   input: {
-    borderRadius: 10,
+    borderRadius: 12,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two + 4,
-    fontSize: 16,
+    fontSize: 15,
   },
-  multiline: { minHeight: 90, textAlignVertical: "top" },
+  multiline: { minHeight: 96, textAlignVertical: "top" },
   errorCard: { borderColor: "#DC2626" },
   errorText: { color: "#DC2626" },
 });

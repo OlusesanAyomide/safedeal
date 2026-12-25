@@ -4,7 +4,7 @@ import { ThemedText } from "@/components/themed-text";
 import { Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 
-type ButtonVariant = "primary" | "secondary" | "danger";
+type ButtonVariant = "primary" | "secondary" | "outline" | "danger" | "dangerText" | "ghost";
 
 export interface ButtonProps extends Omit<PressableProps, "children"> {
   label: string;
@@ -25,17 +25,26 @@ export function Button({
 
   const backgroundColor =
     variant === "danger"
-      ? "#DC2626"
+      ? theme.danger
       : variant === "secondary"
         ? theme.backgroundElement
-        : theme.primary;
+        : variant === "outline" || variant === "ghost" || variant === "dangerText"
+          ? "transparent"
+          : theme.primary;
 
   const textColor =
     variant === "danger"
       ? "#FFFFFF"
       : variant === "secondary"
         ? theme.text
-        : theme.primaryText;
+        : variant === "outline" || variant === "ghost"
+          ? theme.primary
+          : variant === "dangerText"
+            ? theme.danger
+            : theme.primaryText;
+
+  const borderStyle =
+    variant === "outline" ? { borderWidth: 1.5, borderColor: theme.primary } : undefined;
 
   return (
     <Pressable
@@ -43,6 +52,7 @@ export function Button({
       style={(state) => [
         styles.button,
         { backgroundColor, opacity: isDisabled ? 0.55 : state.pressed ? 0.85 : 1 },
+        borderStyle,
         typeof style === "function" ? style(state) : style,
       ]}
       {...rest}>
@@ -59,7 +69,7 @@ export function Button({
 
 const styles = StyleSheet.create({
   button: {
-    borderRadius: 10,
+    borderRadius: 12,
     paddingVertical: Spacing.three,
     paddingHorizontal: Spacing.three,
     alignItems: "center",

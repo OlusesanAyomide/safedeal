@@ -183,3 +183,13 @@ export const submitDealRpcSchema = z.object({
   invite_expires_at: z.string().nullable().optional(),
 });
 export type SubmitDealRpcResponse = z.infer<typeof submitDealRpcSchema>;
+
+export const payoutAccountSchema = z.object({
+  bankName: z.string().trim().min(2, "Select or enter your bank name").max(80),
+  accountNumber: z
+    .string()
+    .trim()
+    .regex(/^\d{10}$/, "Enter a valid 10-digit Nigerian account number"),
+  accountName: z.string().trim().min(2, "Enter the account name").max(100),
+});
+export type PayoutAccountInput = z.infer<typeof payoutAccountSchema>;

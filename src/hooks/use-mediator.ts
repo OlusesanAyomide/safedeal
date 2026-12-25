@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { dealKeys } from "@/hooks/use-deals";
 import { supabase } from "@/lib/supabase";
-import type { ResolveDisputeInput } from "@/lib/validation";
+import type { PayoutAccountInput, ResolveDisputeInput } from "@/lib/validation";
 import type { Deal, Dispute, Profile } from "@/types/deals";
 
 export interface DisputedDealItem {
@@ -111,6 +111,36 @@ export function useCompleteRefund() {
       void queryClient.invalidateQueries({ queryKey: dealKeys.all });
       void queryClient.invalidateQueries({ queryKey: dealKeys.detail(deal.id) });
       void queryClient.invalidateQueries({ queryKey: dealKeys.ledger });
+    },
+  });
+}
+
+export function useUpdatePayoutAccount() {
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+
+  return useMutation({
+    mutationFn: async (input: PayoutAccountInput): Promise<Profile> => {
+      if (!user) throw new Error("Please sign in to save your payout account.");
+
+      const { data, error } = await supabase
+        .from("profiles")
+        .update({
+          payout_bank_name: input.bankName,
+          payout_account_number: input.accountNumber,
+          payout_account_name: input.accountName,
+        })
+        .eq("id", user.id)
+        .select()
+        .single();
+
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      if (user) {
+        void queryClient.invalidateQueries({ queryKey: mediatorKeys.profile(user.id) });
+      }
     },
   });
 }

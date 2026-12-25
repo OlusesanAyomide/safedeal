@@ -6,6 +6,7 @@ import { Controller, useForm } from "react-hook-form";
 import {
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -16,7 +17,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
 import { MaxContentWidth, Spacing } from "@/constants/theme";
 import { useSubmitDeliveryProof } from "@/hooks/use-deal-mutations";
 import { useTheme } from "@/hooks/use-theme";
@@ -41,16 +41,10 @@ function decodeBase64ToBytes(base64: string): Uint8Array {
 async function resolveUploadBody(
   asset: ImagePicker.ImagePickerAsset
 ): Promise<File | Uint8Array | ArrayBuffer> {
-  if (asset.file) {
-    return asset.file;
-  }
-  if (asset.base64) {
-    return decodeBase64ToBytes(asset.base64);
-  }
+  if (asset.file) return asset.file;
+  if (asset.base64) return decodeBase64ToBytes(asset.base64);
   const fileResponse = await fetch(asset.uri);
-  if (!fileResponse.ok) {
-    throw new Error("Unable to read selected image file.");
-  }
+  if (!fileResponse.ok) throw new Error("Unable to read selected image file.");
   return fileResponse.arrayBuffer();
 }
 
@@ -82,9 +76,7 @@ export default function DeliveryProofScreen() {
           quality: 0.7,
           base64: true,
         });
-        if (!result.canceled && result.assets[0]) {
-          setSelectedAsset(result.assets[0]);
-        }
+        if (!result.canceled && result.assets[0]) setSelectedAsset(result.assets[0]);
         return;
       }
 
@@ -98,9 +90,7 @@ export default function DeliveryProofScreen() {
         quality: 0.7,
         base64: true,
       });
-      if (!result.canceled && result.assets[0]) {
-        setSelectedAsset(result.assets[0]);
-      }
+      if (!result.canceled && result.assets[0]) setSelectedAsset(result.assets[0]);
     } catch (err) {
       setFormError(formatErrorMessage(err, "Failed to select image"));
     }
@@ -113,7 +103,7 @@ export default function DeliveryProofScreen() {
       return;
     }
     if (!selectedAsset) {
-      setFormError("Please select or capture a delivery proof photo.");
+      setFormError("Please select or capture a delivery photo.");
       return;
     }
 
@@ -122,7 +112,6 @@ export default function DeliveryProofScreen() {
 
     try {
       const ext = selectedAsset.mimeType?.split("/")[1] ?? "jpg";
-      // Storage RLS requires path prefix: <deal_id>/<filename>
       const storagePath = `${id}/proof-${Date.now()}.${ext}`;
 
       const parsed = deliveryProofSchema.safeParse({
@@ -147,14 +136,10 @@ export default function DeliveryProofScreen() {
 
       if (uploadError) throw uploadError;
 
-      await submitProof.mutateAsync({
-        dealId: id,
-        ...parsed.data,
-      });
-
+      await submitProof.mutateAsync({ dealId: id, ...parsed.data });
       router.back();
     } catch (err) {
-      setFormError(formatErrorMessage(err, "Failed to upload delivery proof"));
+      setFormError(formatErrorMessage(err, "Check your connection, then send it again."));
     } finally {
       setIsUploading(false);
     }
@@ -169,58 +154,50 @@ export default function DeliveryProofScreen() {
           behavior={Platform.OS === "ios" ? "padding" : "height"}
           style={styles.flex}>
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            <View style={styles.headerRow}>
-              <Button label="Back" onPress={() => router.back()} variant="secondary" />
-            </View>
-
-            <ThemedText type="subtitle">Upload Delivery Proof</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              Attach a photo of the package or waybill so the buyer can verify delivery.
-            </ThemedText>
+            <Pressable onPress={() => router.back()}>
+              <ThemedText type="smallBold">‹ Back</ThemedText>
+            </Pressable>
 
             {formError ? (
-              <Card style={styles.errorCard}>
-                <ThemedText type="small" style={styles.errorText}>
+              <View style={styles.errorBanner}>
+                <ThemedText style={styles.errorTitle} type="smallBold">
+                  Your proof wasn&apos;t sent
+                </ThemedText>
+                <ThemedText style={styles.errorText} type="small">
                   {formError}
                 </ThemedText>
-              </Card>
+              </View>
             ) : null}
 
-            <Card>
+            <ThemedText type="subtitle">Show you&apos;ve sent it</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              Add a photo of the package or waybill so the buyer can check it.
+            </ThemedText>
+
+            <View style={[styles.photoCard, { backgroundColor: theme.backgroundElement }]}>
               {selectedAsset ? (
                 <Image
                   contentFit="cover"
                   source={{ uri: selectedAsset.uri }}
                   style={styles.preview}
                 />
-              ) : (
-                <ThemedText type="small" themeColor="textSecondary">
-                  No photo selected yet.
-                </ThemedText>
-              )}
-
-              <View style={styles.pickerButtons}>
+              ) : null}
+              {Platform.OS !== "web" ? (
                 <Button
-                  label="Choose from Library"
-                  onPress={() => {
-                    void handlePickImage(false);
-                  }}
-                  variant="secondary"
+                  label="Take photo"
+                  onPress={() => void handlePickImage(true)}
+                  variant="outline"
                 />
-                {Platform.OS !== "web" ? (
-                  <Button
-                    label="Take Photo"
-                    onPress={() => {
-                      void handlePickImage(true);
-                    }}
-                    variant="secondary"
-                  />
-                ) : null}
-              </View>
-            </Card>
+              ) : null}
+              <Button
+                label="Choose from library"
+                onPress={() => void handlePickImage(false)}
+                variant={Platform.OS === "web" ? "outline" : "ghost"}
+              />
+            </View>
 
             <View style={styles.field}>
-              <ThemedText type="smallBold">Tracking / Waybill Info (optional)</ThemedText>
+              <ThemedText type="smallBold">Tracking or waybill number (optional)</ThemedText>
               <Controller
                 control={control}
                 name="trackingInfo"
@@ -228,11 +205,11 @@ export default function DeliveryProofScreen() {
                   <TextInput
                     onBlur={onBlur}
                     onChangeText={onChange}
-                    placeholder="e.g. GIGL-994821 or Rider phone"
+                    placeholder="GIGL-994821"
                     placeholderTextColor={theme.textSecondary}
                     style={[
                       styles.input,
-                      { backgroundColor: theme.backgroundElement, color: theme.text },
+                      { borderColor: theme.backgroundSelected, color: theme.text },
                     ]}
                     value={value}
                   />
@@ -241,7 +218,7 @@ export default function DeliveryProofScreen() {
             </View>
 
             <View style={styles.field}>
-              <ThemedText type="smallBold">Delivery Notes (optional)</ThemedText>
+              <ThemedText type="smallBold">Note to buyer (optional)</ThemedText>
               <Controller
                 control={control}
                 name="notes"
@@ -251,12 +228,12 @@ export default function DeliveryProofScreen() {
                     numberOfLines={3}
                     onBlur={onBlur}
                     onChangeText={onChange}
-                    placeholder="Dispatched via GIG Logistics, ETA tomorrow 2pm"
+                    placeholder="Sent with GIG Logistics"
                     placeholderTextColor={theme.textSecondary}
                     style={[
                       styles.input,
                       styles.multiline,
-                      { backgroundColor: theme.backgroundElement, color: theme.text },
+                      { borderColor: theme.backgroundSelected, color: theme.text },
                     ]}
                     value={value}
                   />
@@ -266,10 +243,8 @@ export default function DeliveryProofScreen() {
 
             <Button
               isLoading={isBusy}
-              label="Submit Delivery Proof"
-              onPress={() => {
-                void handleSubmit(onSubmit)();
-              }}
+              label="Send proof to buyer"
+              onPress={() => void handleSubmit(onSubmit)()}
             />
           </ScrollView>
         </KeyboardAvoidingView>
@@ -283,17 +258,23 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   safeArea: { flex: 1, alignSelf: "center", width: "100%", maxWidth: MaxContentWidth },
   content: { padding: Spacing.four, gap: Spacing.three },
-  headerRow: { flexDirection: "row" },
-  preview: { width: "100%", height: 220, borderRadius: 10 },
-  pickerButtons: { gap: Spacing.two },
+  photoCard: { borderRadius: 16, padding: Spacing.three, gap: Spacing.two },
+  preview: { width: "100%", height: 200, borderRadius: 10 },
   field: { gap: Spacing.one },
   input: {
-    borderRadius: 10,
+    borderRadius: 12,
+    borderWidth: 1,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two + 4,
-    fontSize: 16,
+    fontSize: 15,
   },
-  multiline: { minHeight: 80, textAlignVertical: "top" },
-  errorCard: { borderColor: "#DC2626" },
+  multiline: { minHeight: 84, textAlignVertical: "top" },
+  errorBanner: {
+    backgroundColor: "rgba(220, 38, 38, 0.1)",
+    borderRadius: 12,
+    padding: Spacing.three,
+    gap: Spacing.half,
+  },
+  errorTitle: { color: "#B91C1C" },
   errorText: { color: "#DC2626" },
 });

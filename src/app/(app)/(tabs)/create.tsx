@@ -27,7 +27,7 @@ import { createDealSchema, type CreateDealFormInput } from "@/lib/validation";
 import type { SubmitDealResult } from "@/types/deals";
 
 const DEADLINE_PRESETS = [
-  { label: "24 hours", days: 1 },
+  { label: "24h", days: 1 },
   { label: "3 days", days: 3 },
   { label: "7 days", days: 7 },
   { label: "14 days", days: 14 },
@@ -151,8 +151,6 @@ export default function CreateDealScreen() {
           behavior={Platform.OS === "ios" ? "padding" : "height"}
           style={styles.flex}>
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            <ThemedText type="subtitle">Create Deal</ThemedText>
-
             {formError ? (
               <Card style={styles.errorCard}>
                 <ThemedText type="small" style={styles.errorText}>
@@ -162,48 +160,49 @@ export default function CreateDealScreen() {
             ) : null}
 
             {submitted ? (
-              <Card>
-                <ThemedText type="smallBold">Deal Created & Invite Ready</ThemedText>
-                <ThemedText type="default">
-                  {submitted.deal.title} · {formatKoboToNaira(submitted.deal.amount_kobo)}
-                </ThemedText>
+              <View style={styles.shareState}>
+                <ThemedText type="subtitle">Send this to the seller</ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
-                  Share this one-time link with the seller so they can review and accept the terms:
+                  They need to accept the terms before you pay.
                 </ThemedText>
-                <ThemedText selectable type="code">
-                  {inviteUrl}
-                </ThemedText>
-                <Button
-                  label="Share Invite Link"
-                  onPress={() => {
-                    void handleShare();
-                  }}
-                />
-                {Platform.OS === "web" ? (
+                <View style={[styles.linkBox, { backgroundColor: theme.backgroundElement }]}>
+                  <ThemedText selectable type="code">
+                    {inviteUrl}
+                  </ThemedText>
+                </View>
+                <View style={styles.shareActions}>
                   <Button
-                    label={isCopied ? "Copied!" : "Copy Invite Link"}
+                    label="Share link"
+                    onPress={() => {
+                      void handleShare();
+                    }}
+                  />
+                  <Button
+                    label={isCopied ? "Copied!" : "Copy link"}
                     onPress={() => {
                       void handleCopy();
                     }}
-                    variant="secondary"
+                    variant="outline"
                   />
-                ) : null}
-                <Button
-                  label="View Deal Details"
-                  onPress={() =>
-                    router.push({
-                      pathname: "/(app)/deals/[id]",
-                      params: { id: submitted.deal.id },
-                    })
-                  }
-                  variant="secondary"
-                />
-                <Button label="Create Another Deal" onPress={handleCreateAnother} variant="secondary" />
-              </Card>
+                  <Button label="Done" onPress={handleCreateAnother} variant="ghost" />
+                  <Button
+                    label="Open deal"
+                    onPress={() =>
+                      router.push({
+                        pathname: "/(app)/deals/[id]",
+                        params: { id: submitted.deal.id },
+                      })
+                    }
+                    variant="ghost"
+                  />
+                </View>
+              </View>
             ) : (
               <View style={styles.form}>
+                <ThemedText type="subtitle">New deal</ThemedText>
+
                 <View style={styles.field}>
-                  <ThemedText type="smallBold">Item or Service Title</ThemedText>
+                  <ThemedText type="smallBold">What are you buying?</ThemedText>
                   <Controller
                     control={control}
                     name="title"
@@ -211,18 +210,25 @@ export default function CreateDealScreen() {
                       <TextInput
                         onBlur={onBlur}
                         onChangeText={onChange}
-                        placeholder="e.g. iPhone 15 Pro 256GB"
+                        placeholder="iPhone 15 Pro 256GB"
                         placeholderTextColor={theme.textSecondary}
-                        style={[styles.input, { backgroundColor: theme.backgroundElement, color: theme.text }]}
+                        style={[
+                          styles.input,
+                          { borderColor: theme.backgroundSelected, color: theme.text },
+                        ]}
                         value={value}
                       />
                     )}
                   />
-                  {errors.title ? <ThemedText type="small" style={styles.errorText}>{errors.title.message}</ThemedText> : null}
+                  {errors.title ? (
+                    <ThemedText type="small" style={styles.errorText}>
+                      {errors.title.message}
+                    </ThemedText>
+                  ) : null}
                 </View>
 
                 <View style={styles.field}>
-                  <ThemedText type="smallBold">Amount (₦)</ThemedText>
+                  <ThemedText type="smallBold">Price in naira</ThemedText>
                   <Controller
                     control={control}
                     name="amountKobo"
@@ -231,18 +237,25 @@ export default function CreateDealScreen() {
                         keyboardType="decimal-pad"
                         onBlur={onBlur}
                         onChangeText={onChange}
-                        placeholder="e.g. 25000 (min ₦1,000)"
+                        placeholder="₦ 25,000 (minimum ₦1,000)"
                         placeholderTextColor={theme.textSecondary}
-                        style={[styles.input, { backgroundColor: theme.backgroundElement, color: theme.text }]}
+                        style={[
+                          styles.input,
+                          { borderColor: theme.backgroundSelected, color: theme.text },
+                        ]}
                         value={value}
                       />
                     )}
                   />
-                  {errors.amountKobo ? <ThemedText type="small" style={styles.errorText}>{errors.amountKobo.message}</ThemedText> : null}
+                  {errors.amountKobo ? (
+                    <ThemedText type="small" style={styles.errorText}>
+                      {errors.amountKobo.message}
+                    </ThemedText>
+                  ) : null}
                 </View>
 
                 <View style={styles.field}>
-                  <ThemedText type="smallBold">Seller Phone or Email</ThemedText>
+                  <ThemedText type="smallBold">Seller&apos;s phone or email</ThemedText>
                   <Controller
                     control={control}
                     name="sellerContact"
@@ -251,18 +264,25 @@ export default function CreateDealScreen() {
                         autoCapitalize="none"
                         onBlur={onBlur}
                         onChangeText={onChange}
-                        placeholder="08031234567 or seller@example.com"
+                        placeholder="0803 123 4567"
                         placeholderTextColor={theme.textSecondary}
-                        style={[styles.input, { backgroundColor: theme.backgroundElement, color: theme.text }]}
+                        style={[
+                          styles.input,
+                          { borderColor: theme.backgroundSelected, color: theme.text },
+                        ]}
                         value={value}
                       />
                     )}
                   />
-                  {errors.sellerContact ? <ThemedText type="small" style={styles.errorText}>{errors.sellerContact.message}</ThemedText> : null}
+                  {errors.sellerContact ? (
+                    <ThemedText type="small" style={styles.errorText}>
+                      {errors.sellerContact.message}
+                    </ThemedText>
+                  ) : null}
                 </View>
 
                 <View style={styles.field}>
-                  <ThemedText type="smallBold">Delivery Terms</ThemedText>
+                  <ThemedText type="smallBold">Delivery terms</ThemedText>
                   <Controller
                     control={control}
                     name="deliveryTerms"
@@ -274,37 +294,24 @@ export default function CreateDealScreen() {
                         onChangeText={onChange}
                         placeholder="Waybill to Ikeja within 48 hours of funding"
                         placeholderTextColor={theme.textSecondary}
-                        style={[styles.input, styles.multiline, { backgroundColor: theme.backgroundElement, color: theme.text }]}
+                        style={[
+                          styles.input,
+                          styles.multiline,
+                          { borderColor: theme.backgroundSelected, color: theme.text },
+                        ]}
                         value={value}
                       />
                     )}
                   />
-                  {errors.deliveryTerms ? <ThemedText type="small" style={styles.errorText}>{errors.deliveryTerms.message}</ThemedText> : null}
+                  {errors.deliveryTerms ? (
+                    <ThemedText type="small" style={styles.errorText}>
+                      {errors.deliveryTerms.message}
+                    </ThemedText>
+                  ) : null}
                 </View>
 
                 <View style={styles.field}>
-                  <ThemedText type="smallBold">Description (optional)</ThemedText>
-                  <Controller
-                    control={control}
-                    name="description"
-                    render={({ field: { onChange, onBlur, value } }) => (
-                      <TextInput
-                        multiline
-                        numberOfLines={2}
-                        onBlur={onBlur}
-                        onChangeText={onChange}
-                        placeholder="Condition, accessories included, etc."
-                        placeholderTextColor={theme.textSecondary}
-                        style={[styles.input, styles.multiline, { backgroundColor: theme.backgroundElement, color: theme.text }]}
-                        value={value ?? ""}
-                      />
-                    )}
-                  />
-                  {errors.description ? <ThemedText type="small" style={styles.errorText}>{errors.description.message}</ThemedText> : null}
-                </View>
-
-                <View style={styles.field}>
-                  <ThemedText type="smallBold">Confirmation Window</ThemedText>
+                  <ThemedText type="smallBold">Payment deadline</ThemedText>
                   <View style={styles.chipsRow}>
                     {DEADLINE_PRESETS.map((preset) => {
                       const isSelected = selectedDays === preset.days;
@@ -315,13 +322,14 @@ export default function CreateDealScreen() {
                           style={[
                             styles.chip,
                             {
-                              backgroundColor: isSelected ? theme.text : theme.backgroundElement,
-                              borderColor: theme.backgroundSelected,
+                              backgroundColor: isSelected
+                                ? theme.primary
+                                : theme.backgroundElement,
                             },
                           ]}>
                           <ThemedText
                             type="smallBold"
-                            style={{ color: isSelected ? theme.background : theme.text }}>
+                            style={{ color: isSelected ? theme.primaryText : theme.text }}>
                             {preset.label}
                           </ThemedText>
                         </Pressable>
@@ -332,7 +340,7 @@ export default function CreateDealScreen() {
 
                 <Button
                   isLoading={createDeal.isPending}
-                  label="Create & Generate Invite Link"
+                  label="Create invite link"
                   onPress={() => {
                     void handleSubmit(onSubmit)();
                   }}
@@ -350,13 +358,26 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   flex: { flex: 1 },
   safeArea: { flex: 1, alignSelf: "center", width: "100%", maxWidth: MaxContentWidth },
-  content: { padding: Spacing.four, gap: Spacing.three },
+  content: { padding: Spacing.four, gap: Spacing.three, flexGrow: 1 },
   form: { gap: Spacing.three },
   field: { gap: Spacing.one },
-  input: { borderRadius: 10, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 4, fontSize: 16 },
-  multiline: { minHeight: 80, textAlignVertical: "top" },
+  input: {
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two + 4,
+    fontSize: 15,
+  },
+  multiline: { minHeight: 84, textAlignVertical: "top" },
   chipsRow: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
-  chip: { borderRadius: 999, borderWidth: 1, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 2 },
+  chip: {
+    borderRadius: 10,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.one + 4,
+  },
+  shareState: { flex: 1, gap: Spacing.three },
+  linkBox: { borderRadius: 12, padding: Spacing.three },
+  shareActions: { marginTop: "auto", gap: Spacing.two },
   errorCard: { borderColor: "#DC2626" },
   errorText: { color: "#DC2626" },
 });

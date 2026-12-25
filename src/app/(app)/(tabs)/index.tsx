@@ -20,19 +20,20 @@ import { useAuth } from "@/hooks/use-auth";
 import { useDeals } from "@/hooks/use-deals";
 import { useTheme } from "@/hooks/use-theme";
 import { formatKoboToNaira } from "@/lib/currency";
+import { formatErrorMessage } from "@/lib/errors";
 import type { DealStatus } from "@/types/deals";
 
-type DealFilter = "ALL" | "ACTION" | "COMPLETED";
+type DealFilter = "ALL" | "NEEDS_YOU" | "CLOSED";
 
 const LOCKED_STATUSES = new Set<DealStatus>(["FUNDED", "PROOF_SUBMITTED", "DISPUTED"]);
-const ACTION_NEEDED_STATUSES = new Set<DealStatus>([
+const NEEDS_YOU_STATUSES = new Set<DealStatus>([
   "PENDING_SELLER_ACCEPTANCE",
   "PENDING_PAYMENT",
   "FUNDED",
   "PROOF_SUBMITTED",
   "DISPUTED",
 ]);
-const COMPLETED_STATUSES = new Set<DealStatus>(["RELEASED", "REFUNDED", "CANCELLED", "EXPIRED"]);
+const CLOSED_STATUSES = new Set<DealStatus>(["RELEASED", "REFUNDED", "CANCELLED", "EXPIRED"]);
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -41,31 +42,34 @@ export default function HomeScreen() {
   const { data: deals = [], isLoading, isRefetching, error, refetch } = useDeals();
   const [filter, setFilter] = useState<DealFilter>("ALL");
 
-  const { lockedKobo, pendingActionsCount, filteredDeals } = useMemo(() => {
+  const { lockedKobo, lockedCount, earnedKobo, filteredDeals } = useMemo(() => {
     let totalLocked = 0;
-    let actionCount = 0;
+    let lockedDeals = 0;
+    let totalEarned = 0;
 
     for (const deal of deals) {
       if (LOCKED_STATUSES.has(deal.status)) {
         totalLocked += deal.amount_kobo;
+        lockedDeals += 1;
       }
-      if (ACTION_NEEDED_STATUSES.has(deal.status)) {
-        actionCount += 1;
+      if (deal.seller_id === user?.id && deal.status === "RELEASED") {
+        totalEarned += deal.amount_kobo;
       }
     }
 
     const filtered = deals.filter((deal) => {
-      if (filter === "ACTION") return ACTION_NEEDED_STATUSES.has(deal.status);
-      if (filter === "COMPLETED") return COMPLETED_STATUSES.has(deal.status);
+      if (filter === "NEEDS_YOU") return NEEDS_YOU_STATUSES.has(deal.status);
+      if (filter === "CLOSED") return CLOSED_STATUSES.has(deal.status);
       return true;
     });
 
     return {
       lockedKobo: totalLocked,
-      pendingActionsCount: actionCount,
+      lockedCount: lockedDeals,
+      earnedKobo: totalEarned,
       filteredDeals: filtered,
     };
-  }, [deals, filter]);
+  }, [deals, filter, user?.id]);
 
   const handleOpenDeal = (dealId: string) => {
     router.push({ pathname: "/(app)/deals/[id]", params: { id: dealId } });
@@ -81,39 +85,72 @@ export default function HomeScreen() {
           ListHeaderComponent={
             <View style={styles.header}>
               <View style={styles.titleRow}>
-                <View>
-                  <ThemedText type="subtitle">SafeDeal</ThemedText>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    Protected Naira Escrow
-                  </ThemedText>
-                </View>
-                <Button
-                  label="+ New Deal"
+                <ThemedText style={[styles.brandTitle, { color: theme.primary }]} type="subtitle">
+                  SafeDeal
+                </ThemedText>
+                <Pressable
                   onPress={() => router.push("/(app)/(tabs)/create")}
-                  testID="home-new-deal-btn"
-                />
+                  style={[styles.newDealPill, { backgroundColor: theme.primary }]}
+                  testID="home-new-deal-btn">
+                  <ThemedText style={{ color: theme.primaryText }} type="smallBold">
+                    New deal
+                  </ThemedText>
+                </Pressable>
               </View>
 
-              <Card style={[styles.escrowCard, { borderColor: theme.primary }]}>
-                <ThemedText type="small" themeColor="textSecondary">
-                  In Escrow (Locked)
-                </ThemedText>
-                <ThemedText style={[styles.escrowAmount, { color: theme.primary }]} type="subtitle">
-                  {formatKoboToNaira(lockedKobo)}
-                </ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  {pendingActionsCount} active deal{pendingActionsCount === 1 ? "" : "s"} awaiting
-                  action
-                </ThemedText>
-              </Card>
+              {deals.length > 0 ? (
+                <>
+                  <View style={[styles.heroCard, { backgroundColor: theme.primary }]}>
+                    <ThemedText style={styles.heroLabel} type="small">
+                      Held safely by SafeDeal
+                    </ThemedText>
+                    <ThemedText style={styles.heroAmount} type="subtitle">
+                      {formatKoboToNaira(lockedKobo)}
+                    </ThemedText>
+                    <ThemedText style={styles.heroSubtext} type="small">
+                      For {lockedCount} active deal{lockedCount === 1 ? "" : "s"}.
+                      {earnedKobo > 0
+                        ? ` · Released to you: ${formatKoboToNaira(earnedKobo)}`
+                        : " Waiting on delivery confirmation."}
+                    </ThemedText>
+                  </View>
+
+                  <View style={[styles.tabsRow, { borderBottomColor: theme.backgroundSelected }]}>
+                    {(
+                      [
+                        { key: "ALL", label: "All deals" },
+                        { key: "NEEDS_YOU", label: "Needs you" },
+                        { key: "CLOSED", label: "Closed" },
+                      ] as const
+                    ).map((item) => {
+                      const isActive = filter === item.key;
+                      return (
+                        <Pressable
+                          key={item.key}
+                          onPress={() => setFilter(item.key)}
+                          style={[
+                            styles.filterTab,
+                            isActive && { borderBottomColor: theme.primary, borderBottomWidth: 2 },
+                          ]}>
+                          <ThemedText
+                            style={{ color: isActive ? theme.text : theme.textSecondary }}
+                            type={isActive ? "smallBold" : "small"}>
+                            {item.label}
+                          </ThemedText>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </>
+              ) : null}
 
               {error ? (
                 <Card style={styles.errorCard}>
                   <ThemedText type="small" style={styles.errorText}>
-                    {error instanceof Error ? error.message : "Failed to load deals"}
+                    {formatErrorMessage(error, "Could not load your deals.")}
                   </ThemedText>
                   <Button
-                    label="Retry"
+                    label="Try again"
                     onPress={() => {
                       void refetch();
                     }}
@@ -121,36 +158,6 @@ export default function HomeScreen() {
                   />
                 </Card>
               ) : null}
-
-              <View style={styles.filterRow}>
-                {(
-                  [
-                    { key: "ALL", label: "All" },
-                    { key: "ACTION", label: "Action Needed" },
-                    { key: "COMPLETED", label: "Closed" },
-                  ] as const
-                ).map((item) => {
-                  const isActive = filter === item.key;
-                  return (
-                    <Pressable
-                      key={item.key}
-                      onPress={() => setFilter(item.key)}
-                      style={[
-                        styles.filterChip,
-                        {
-                          backgroundColor: isActive ? theme.primary : theme.backgroundElement,
-                          borderColor: isActive ? theme.primary : theme.backgroundSelected,
-                        },
-                      ]}>
-                      <ThemedText
-                        type="smallBold"
-                        style={{ color: isActive ? theme.primaryText : theme.text }}>
-                        {item.label}
-                      </ThemedText>
-                    </Pressable>
-                  );
-                })}
-              </View>
             </View>
           }
           ListEmptyComponent={
@@ -158,17 +165,24 @@ export default function HomeScreen() {
               <View style={styles.emptyState}>
                 <ActivityIndicator color={theme.primary} />
               </View>
-            ) : (
-              <Card>
-                <ThemedText type="smallBold">
-                  {filter === "ALL" ? "No deals yet" : "No deals in this view"}
-                </ThemedText>
+            ) : deals.length === 0 ? (
+              <View style={styles.zeroDeals}>
+                <ThemedText type="subtitle">No deals yet</ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
-                  {filter === "ALL"
-                    ? "Create a deal to lock terms and share an invite link with your counterparty."
-                    : "Switch filters or pull down to refresh."}
+                  Start a deal and send the seller an invite. Your money stays with SafeDeal until
+                  delivery.
                 </ThemedText>
-              </Card>
+                <Button
+                  label="Start your first deal"
+                  onPress={() => router.push("/(app)/(tabs)/create")}
+                />
+              </View>
+            ) : (
+              <View style={styles.emptyState}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  No deals in this view. Pull down to refresh.
+                </ThemedText>
+              </View>
             )
           }
           refreshControl={
@@ -198,31 +212,56 @@ const styles = StyleSheet.create({
   },
   listContent: {
     padding: Spacing.four,
-    gap: Spacing.three,
+    flexGrow: 1,
   },
   header: {
     gap: Spacing.three,
+    marginBottom: Spacing.one,
   },
   titleRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  escrowCard: {
-    borderWidth: 1.5,
-  },
-  escrowAmount: {
+  brandTitle: {
+    fontSize: 26,
     fontWeight: "700",
   },
-  filterRow: {
-    flexDirection: "row",
-    gap: Spacing.two,
-  },
-  filterChip: {
-    borderRadius: 999,
-    borderWidth: 1,
+  newDealPill: {
+    borderRadius: 10,
     paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.one + 2,
+    paddingVertical: Spacing.one + 4,
+  },
+  heroCard: {
+    borderRadius: 16,
+    padding: Spacing.three + 4,
+    gap: Spacing.one,
+  },
+  heroLabel: {
+    color: "rgba(255,255,255,0.8)",
+  },
+  heroAmount: {
+    color: "#FFFFFF",
+    fontSize: 30,
+    fontWeight: "700",
+  },
+  heroSubtext: {
+    color: "rgba(255,255,255,0.78)",
+    fontSize: 13,
+  },
+  tabsRow: {
+    flexDirection: "row",
+    gap: Spacing.four,
+    borderBottomWidth: 1,
+  },
+  filterTab: {
+    paddingVertical: Spacing.two,
+  },
+  zeroDeals: {
+    flex: 1,
+    justifyContent: "center",
+    gap: Spacing.three,
+    paddingVertical: Spacing.six,
   },
   emptyState: {
     paddingVertical: Spacing.five,

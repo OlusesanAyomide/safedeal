@@ -17,13 +17,14 @@ import { MaxContentWidth, Spacing } from "@/constants/theme";
 import { useLedgerEntries } from "@/hooks/use-deals";
 import { useTheme } from "@/hooks/use-theme";
 import { formatKoboToNaira } from "@/lib/currency";
+import { formatErrorMessage } from "@/lib/errors";
 import type { LedgerEntry } from "@/types/deals";
 
-const ACCOUNT_LABELS: Record<string, string> = {
-  BUYER_PAYSTACK: "Paystack Funding",
-  ESCROW_POOL: "Escrow Pool",
-  SELLER_PAYOUT: "Seller Payout",
-  BUYER_REFUND: "Buyer Refund",
+const ACCOUNT_TITLES: Record<string, string> = {
+  BUYER_PAYSTACK: "You paid into SafeDeal",
+  ESCROW_POOL: "Held safely by SafeDeal",
+  SELLER_PAYOUT: "You were paid",
+  BUYER_REFUND: "Refunded to you",
 };
 
 function LedgerRow({
@@ -33,39 +34,32 @@ function LedgerRow({
   entry: LedgerEntry;
   onPressDeal: (dealId: string) => void;
 }) {
-  const isCredit = entry.direction === "CREDIT";
-  const accountLabel = ACCOUNT_LABELS[entry.account] ?? entry.account;
+  const theme = useTheme();
+  const isPayoutOrRefund = entry.account === "SELLER_PAYOUT" || entry.account === "BUYER_REFUND";
+  const title = ACCOUNT_TITLES[entry.account] ?? entry.account;
+  const formattedAmount = formatKoboToNaira(entry.amount_kobo);
 
   return (
     <Pressable
       onPress={() => onPressDeal(entry.deal_id)}
-      style={({ pressed }) => [pressed && styles.pressed]}>
-      <Card>
-        <View style={styles.topRow}>
-          <ThemedText type="smallBold">{accountLabel}</ThemedText>
-          <ThemedText
-            type="smallBold"
-            style={{ color: isCredit ? "#15803D" : "#B45309" }}>
-            {isCredit ? "+" : "-"}
-            {formatKoboToNaira(entry.amount_kobo)}
-          </ThemedText>
-        </View>
+      style={({ pressed }) => [
+        styles.row,
+        { borderBottomColor: theme.backgroundSelected, opacity: pressed ? 0.72 : 1 },
+      ]}>
+      <View style={styles.topRow}>
+        <ThemedText style={styles.rowTitle} type="smallBold">
+          {title}
+        </ThemedText>
+        <ThemedText
+          style={{ color: isPayoutOrRefund ? theme.success : theme.text }}
+          type="smallBold">
+          {isPayoutOrRefund ? `+${formattedAmount}` : formattedAmount}
+        </ThemedText>
+      </View>
 
-        {entry.description ? (
-          <ThemedText type="small" themeColor="textSecondary">
-            {entry.description}
-          </ThemedText>
-        ) : null}
-
-        <View style={styles.bottomRow}>
-          <ThemedText type="small" themeColor="textSecondary">
-            {entry.direction}
-          </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            {new Date(entry.created_at).toLocaleString()}
-          </ThemedText>
-        </View>
-      </Card>
+      <ThemedText style={styles.meta} type="small" themeColor="textSecondary">
+        {entry.description} · {new Date(entry.created_at).toLocaleDateString()}
+      </ThemedText>
     </Pressable>
   );
 }
@@ -85,17 +79,14 @@ export default function ActivityScreen() {
           ListHeaderComponent={
             <View style={styles.header}>
               <ThemedText type="subtitle">Activity</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                Double-entry ledger records across your SafeDeal transactions
-              </ThemedText>
 
               {error ? (
                 <Card style={styles.errorCard}>
                   <ThemedText type="small" style={styles.errorText}>
-                    {error instanceof Error ? error.message : "Failed to load activity"}
+                    {formatErrorMessage(error, "Could not load your activity.")}
                   </ThemedText>
                   <Button
-                    label="Retry"
+                    label="Try again"
                     onPress={() => {
                       void refetch();
                     }}
@@ -108,13 +99,13 @@ export default function ActivityScreen() {
           ListEmptyComponent={
             isLoading ? (
               <View style={styles.emptyState}>
-                <ActivityIndicator color={theme.text} />
+                <ActivityIndicator color={theme.primary} />
               </View>
             ) : (
               <Card>
-                <ThemedText type="smallBold">No ledger activity yet</ThemedText>
+                <ThemedText type="smallBold">No activity yet</ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
-                  Ledger entries appear once a deal is funded, released, or refunded.
+                  Payments, releases, and refunds will show up here once a deal is funded.
                 </ThemedText>
               </Card>
             )
@@ -144,11 +135,21 @@ export default function ActivityScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1, alignSelf: "center", width: "100%", maxWidth: MaxContentWidth },
-  listContent: { padding: Spacing.four, gap: Spacing.three },
-  header: { gap: Spacing.one },
-  pressed: { opacity: 0.78 },
-  topRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  bottomRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  listContent: { padding: Spacing.four },
+  header: { gap: Spacing.two, marginBottom: Spacing.two },
+  row: {
+    paddingVertical: Spacing.three,
+    borderBottomWidth: 1,
+    gap: Spacing.half,
+  },
+  topRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: Spacing.two,
+  },
+  rowTitle: { flex: 1 },
+  meta: { fontSize: 12, lineHeight: 16 },
   emptyState: { paddingVertical: Spacing.five, alignItems: "center" },
   errorCard: { borderColor: "#DC2626", marginTop: Spacing.two },
   errorText: { color: "#DC2626" },

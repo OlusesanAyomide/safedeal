@@ -1,3 +1,4 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import * as Linking from "expo-linking";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -7,6 +8,7 @@ import {
   ActivityIndicator,
   Alert,
   Platform,
+  Pressable,
   RefreshControl,
   ScrollView,
   Share,
@@ -15,12 +17,12 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { DealStepper } from "@/components/deals/DealStepper";
+import { ConfirmReleaseModal } from "@/components/deals/ConfirmReleaseModal";
+import { EscrowCustodyBar } from "@/components/deals/EscrowCustodyBar";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { StatusBadge } from "@/components/ui/StatusBadge";
 import { MaxContentWidth, Spacing } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
 import {
@@ -30,22 +32,23 @@ import {
   useReleaseDeal,
 } from "@/hooks/use-deal-mutations";
 import { useDeal, useDealDispute, useDealProofs } from "@/hooks/use-deals";
+import { useProfile } from "@/hooks/use-mediator";
 import { useTheme } from "@/hooks/use-theme";
 import { formatKoboToNaira } from "@/lib/currency";
 import { formatErrorMessage } from "@/lib/errors";
 import { buildDealInviteUrl } from "@/lib/links";
 import { supabase } from "@/lib/supabase";
 
-function confirmAction(title: string, message: string, onConfirm: () => void) {
+function confirmCancel(onConfirm: () => void) {
+  const title = "Cancel Deal";
+  const message = "Are you sure you want to cancel this deal?";
   if (Platform.OS === "web") {
-    if (typeof window !== "undefined" && window.confirm(`${title}\n\n${message}`)) {
-      onConfirm();
-    }
+    if (typeof window !== "undefined" && window.confirm(`${title}\n\n${message}`)) onConfirm();
     return;
   }
   Alert.alert(title, message, [
-    { text: "Cancel", style: "cancel" },
-    { text: "Confirm", onPress: onConfirm },
+    { text: "Keep Deal", style: "cancel" },
+    { text: "Cancel Deal", style: "destructive", onPress: onConfirm },
   ]);
 }
 
@@ -54,6 +57,7 @@ export default function DealDetailsScreen() {
   const router = useRouter();
   const theme = useTheme();
   const { user } = useAuth();
+  const { data: profile } = useProfile();
 
   const { data: deal, isLoading, isRefetching, error, refetch } = useDeal(id);
   const { data: proofs = [] } = useDealProofs(id);
@@ -68,6 +72,7 @@ export default function DealDetailsScreen() {
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
   const [isCopied, setIsCopied] = useState(false);
+  const [isReleaseModalOpen, setIsReleaseModalOpen] = useState(false);
   const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -80,19 +85,14 @@ export default function DealDetailsScreen() {
           .from("delivery-proofs")
           .createSignedUrl(proof.storage_path, 3600);
         if (signError) {
-          console.error("[DealDetails] Failed to sign proof URL:", signError);
           if (isMounted) {
             setActionError((prev) => prev ?? "Unable to load one or more delivery proof photos.");
           }
           continue;
         }
-        if (data?.signedUrl) {
-          entries.push([proof.id, data.signedUrl]);
-        }
+        if (data?.signedUrl) entries.push([proof.id, data.signedUrl]);
       }
-      if (isMounted && entries.length > 0) {
-        setSignedUrls(Object.fromEntries(entries));
-      }
+      if (isMounted && entries.length > 0) setSignedUrls(Object.fromEntries(entries));
     }
     void loadSignedUrls();
     return () => {
@@ -100,61 +100,43 @@ export default function DealDetailsScreen() {
     };
   }, [proofs]);
 
-  const handleRelease = () => {
+  const handleConfirmRelease = () => {
     if (!deal || releaseDeal.isPending) return;
-    const isWithoutProof = deal.status === "FUNDED";
-    confirmAction(
-      isWithoutProof ? "Release Funds Without Proof?" : "Release Escrow Funds",
-      isWithoutProof
-        ? `The seller hasn't uploaded delivery proof yet. Release ${formatKoboToNaira(deal.amount_kobo)} only if you have already received your item. This cannot be undone.`
-        : `Release ${formatKoboToNaira(deal.amount_kobo)} to the seller? This cannot be undone.`,
-      () => {
-        setActionError(null);
-        setActionSuccess(null);
-        void releaseDeal
-          .mutateAsync(deal.id)
-          .then(() => {
-            setActionSuccess("Funds released to the seller.");
-          })
-          .catch((err) => {
-            setActionError(formatErrorMessage(err, "Failed to release funds"));
-          });
-      }
-    );
+    setActionError(null);
+    setActionSuccess(null);
+    void releaseDeal
+      .mutateAsync(deal.id)
+      .then(() => {
+        setIsReleaseModalOpen(false);
+      })
+      .catch((err) => {
+        setIsReleaseModalOpen(false);
+        setActionError(formatErrorMessage(err, "Failed to release funds"));
+      });
   };
 
   const handleCancel = () => {
     if (!deal || cancelDeal.isPending) return;
-    confirmAction("Cancel Deal", "Are you sure you want to cancel this deal?", () => {
+    confirmCancel(() => {
       setActionError(null);
       setActionSuccess(null);
       void cancelDeal
         .mutateAsync(deal.id)
-        .then(() => {
-          setActionSuccess("Deal cancelled.");
-        })
-        .catch((err) => {
-          setActionError(formatErrorMessage(err, "Failed to cancel deal"));
-        });
+        .then(() => setActionSuccess("Deal cancelled."))
+        .catch((err) => setActionError(formatErrorMessage(err, "Failed to cancel deal")));
     });
   };
 
   const handlePaystackCheckout = async () => {
     if (!deal || initPaystack.isPending) return;
     setActionError(null);
-    setActionSuccess(null);
     try {
       const callbackUrl = Linking.createURL(`/deals/${deal.id}`);
-      const { authorization_url } = await initPaystack.mutateAsync({
-        dealId: deal.id,
-        callbackUrl,
-      });
-
+      const { authorization_url } = await initPaystack.mutateAsync({ dealId: deal.id, callbackUrl });
       if (Platform.OS === "web" && typeof window !== "undefined") {
         window.location.assign(authorization_url);
         return;
       }
-
       await WebBrowser.openAuthSessionAsync(authorization_url, callbackUrl);
       await refetch();
     } catch (err) {
@@ -165,12 +147,10 @@ export default function DealDetailsScreen() {
   const handleGenerateInvite = async () => {
     if (!deal || regenerateInvite.isPending) return;
     setActionError(null);
-    setActionSuccess(null);
     setIsCopied(false);
     try {
       const result = await regenerateInvite.mutateAsync(deal.id);
-      const url = buildDealInviteUrl(result.dealId, result.inviteToken);
-      setInviteUrl(url);
+      setInviteUrl(buildDealInviteUrl(result.dealId, result.inviteToken));
       setActionSuccess("New one-time invite link generated.");
     } catch (err) {
       setActionError(formatErrorMessage(err, "Failed to generate invite link"));
@@ -203,7 +183,7 @@ export default function DealDetailsScreen() {
   if (isLoading) {
     return (
       <ThemedView style={styles.centered}>
-        <ActivityIndicator color={theme.text} />
+        <ActivityIndicator color={theme.primary} />
       </ThemedView>
     );
   }
@@ -215,9 +195,9 @@ export default function DealDetailsScreen() {
           <View style={styles.content}>
             <Card style={styles.errorCard}>
               <ThemedText type="small" style={styles.errorText}>
-                {error instanceof Error ? error.message : "Deal not found"}
+                {formatErrorMessage(error, "Deal not found")}
               </ThemedText>
-              <Button label="Go Back" onPress={() => router.back()} variant="secondary" />
+              <Button label="Back to home" onPress={() => router.replace("/(app)/(tabs)")} variant="outline" />
             </Card>
           </View>
         </SafeAreaView>
@@ -227,13 +207,82 @@ export default function DealDetailsScreen() {
 
   const isBuyer = deal.buyer_id === user?.id;
   const isSeller = deal.seller_id === user?.id;
-  const canCancel =
-    (isBuyer && (deal.status === "DRAFT" || deal.status === "PENDING_SELLER_ACCEPTANCE")) ||
-    (isSeller && deal.status === "PENDING_SELLER_ACCEPTANCE");
-  const canUploadProof = isSeller && deal.status === "FUNDED";
-  const canReleaseWithProof = isBuyer && deal.status === "PROOF_SUBMITTED";
-  const canDispute =
-    (isBuyer || isSeller) && (deal.status === "FUNDED" || deal.status === "PROOF_SUBMITTED");
+  const amountText = formatKoboToNaira(deal.amount_kobo);
+  const deadlineText = new Date(deal.confirmation_deadline).toLocaleDateString();
+
+  if (deal.status === "RELEASED") {
+    return (
+      <ThemedView style={styles.container}>
+        <SafeAreaView style={styles.safeArea}>
+          <View style={styles.terminalScreen}>
+            <View style={[styles.checkCircle, { backgroundColor: theme.success }]}>
+              <Ionicons color="#FFFFFF" name="checkmark" size={34} />
+            </View>
+            <ThemedText style={styles.terminalTitle} type="subtitle">
+              {amountText} released
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {isSeller
+                ? profile?.payout_bank_name
+                  ? `Money is credited to your payout ledger (${profile.payout_bank_name} · ${profile.payout_account_number}).`
+                  : "The money is credited to you. Add a payout account in Profile to save where your sales money goes."
+                : "The money is on its way to the seller. This deal is closed."}
+            </ThemedText>
+            <View style={styles.terminalFooter}>
+              <Button label="Back to home" onPress={() => router.replace("/(app)/(tabs)")} />
+            </View>
+          </View>
+        </SafeAreaView>
+      </ThemedView>
+    );
+  }
+
+  if (deal.status === "EXPIRED") {
+    return (
+      <ThemedView style={styles.container}>
+        <SafeAreaView style={styles.safeArea}>
+          <View style={styles.terminalScreen}>
+            <ThemedText style={styles.terminalTitle} type="subtitle">
+              This deal expired
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              Payment wasn&apos;t completed by the deadline. Don&apos;t send the item. To go ahead,
+              start a new deal.
+            </ThemedText>
+            <View style={styles.terminalFooter}>
+              <Button label="Back to home" onPress={() => router.replace("/(app)/(tabs)")} />
+            </View>
+          </View>
+        </SafeAreaView>
+      </ThemedView>
+    );
+  }
+
+  if (deal.status === "DISPUTED") {
+    return (
+      <ThemedView style={styles.container}>
+        <SafeAreaView style={styles.safeArea}>
+          <View style={styles.terminalScreen}>
+            <ThemedText style={styles.terminalTitle} type="subtitle">
+              We&apos;re reviewing your report
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              The money stays held by SafeDeal while the problem is looked into.
+            </ThemedText>
+            {dispute ? (
+              <Card>
+                <ThemedText type="smallBold">Reported issue</ThemedText>
+                <ThemedText type="small">{dispute.reason}</ThemedText>
+              </Card>
+            ) : null}
+            <View style={styles.terminalFooter}>
+              <Button label="Back to home" onPress={() => router.replace("/(app)/(tabs)")} />
+            </View>
+          </View>
+        </SafeAreaView>
+      </ThemedView>
+    );
+  }
 
   return (
     <ThemedView style={styles.container}>
@@ -241,55 +290,40 @@ export default function DealDetailsScreen() {
         <ScrollView
           contentContainerStyle={styles.content}
           refreshControl={
-            <RefreshControl
-              onRefresh={() => {
-                void refetch();
-              }}
-              refreshing={isRefetching}
-            />
+            <RefreshControl onRefresh={() => void refetch()} refreshing={isRefetching} />
           }>
-          <View style={styles.headerRow}>
-            <Button label="Back" onPress={() => router.back()} variant="secondary" />
-            <StatusBadge status={deal.status} />
-          </View>
+          <Pressable onPress={() => router.back()} style={styles.backRow}>
+            <Ionicons color={theme.text} name="chevron-back" size={20} />
+            <ThemedText numberOfLines={1} type="smallBold">
+              {deal.title}
+            </ThemedText>
+          </Pressable>
 
-          <DealStepper status={deal.status} />
+          <ThemedText style={styles.amountHero} type="title">
+            {amountText}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {deal.status === "FUNDED" || deal.status === "PROOF_SUBMITTED"
+              ? isBuyer
+                ? "Held by SafeDeal"
+                : "Paid by the buyer and held by SafeDeal"
+              : deal.status === "PENDING_PAYMENT"
+                ? `Pay by ${deadlineText}, or this deal expires.`
+                : "Waiting for seller acceptance"}
+          </ThemedText>
 
-          <Card>
-            <ThemedText type="subtitle">{deal.title}</ThemedText>
-            <ThemedText type="default">{formatKoboToNaira(deal.amount_kobo)}</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              Role: {isBuyer ? "Buyer" : isSeller ? "Seller" : "Participant"} · Seller contact:{" "}
-              {deal.seller_contact}
-            </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              Deadline: {new Date(deal.confirmation_deadline).toLocaleString()}
-            </ThemedText>
-            <ThemedText type="smallBold" style={styles.label}>
-              Delivery Terms
-            </ThemedText>
-            <ThemedText type="small">{deal.delivery_terms}</ThemedText>
-            {deal.description ? (
-              <>
-                <ThemedText type="smallBold" style={styles.label}>
-                  Description
-                </ThemedText>
-                <ThemedText type="small">{deal.description}</ThemedText>
-              </>
-            ) : null}
-          </Card>
+          <EscrowCustodyBar isBuyer={isBuyer} status={deal.status} />
 
           {actionSuccess ? (
             <Card style={styles.successCard}>
-              <ThemedText type="small" style={styles.successText}>
+              <ThemedText style={styles.successText} type="small">
                 {actionSuccess}
               </ThemedText>
             </Card>
           ) : null}
-
           {actionError ? (
             <Card style={styles.errorCard}>
-              <ThemedText type="small" style={styles.errorText}>
+              <ThemedText style={styles.errorText} type="small">
                 {actionError}
               </ThemedText>
             </Card>
@@ -297,134 +331,112 @@ export default function DealDetailsScreen() {
 
           {isBuyer && deal.status === "PENDING_SELLER_ACCEPTANCE" ? (
             <Card>
-              <ThemedText type="smallBold">Invite Seller</ThemedText>
+              <ThemedText type="smallBold">Send this to the seller</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
-                Generate a fresh one-time invite link to share with the seller. Generating a new
-                link replaces any unused previous link.
+                They need to accept the terms before you pay.
               </ThemedText>
               {inviteUrl ? (
                 <>
                   <ThemedText selectable type="code">
                     {inviteUrl}
                   </ThemedText>
-                  <View style={styles.actions}>
-                    <Button
-                      label="Share Invite Link"
-                      onPress={() => {
-                        void handleShareInvite();
-                      }}
-                    />
-                    {Platform.OS === "web" ? (
-                      <Button
-                        label={isCopied ? "Copied!" : "Copy Invite Link"}
-                        onPress={() => {
-                          void handleCopyInvite();
-                        }}
-                        variant="secondary"
-                      />
-                    ) : null}
-                  </View>
+                  <Button label="Share link" onPress={() => void handleShareInvite()} />
+                  <Button
+                    label={isCopied ? "Copied!" : "Copy link"}
+                    onPress={() => void handleCopyInvite()}
+                    variant="outline"
+                  />
                 </>
               ) : null}
               <Button
                 isLoading={regenerateInvite.isPending}
-                label={inviteUrl ? "Generate Another Link" : "Generate Invite Link"}
-                onPress={() => {
-                  void handleGenerateInvite();
-                }}
-                variant={inviteUrl ? "secondary" : "primary"}
+                label={inviteUrl ? "Generate another link" : "Generate invite link"}
+                onPress={() => void handleGenerateInvite()}
+                variant={inviteUrl ? "ghost" : "primary"}
               />
             </Card>
           ) : null}
 
           {isBuyer && deal.status === "PENDING_PAYMENT" ? (
-            <Card>
-              <ThemedText type="smallBold">Ready to Fund Escrow</ThemedText>
+            <View style={styles.section}>
               <ThemedText type="small" themeColor="textSecondary">
-                Complete simulated Naira checkout via Paystack Test Mode. Funds stay locked until
-                you confirm delivery.
+                SafeDeal holds your money. The seller doesn&apos;t receive it yet.
               </ThemedText>
               <Button
                 isLoading={initPaystack.isPending}
-                label={`Pay ${formatKoboToNaira(deal.amount_kobo)} (Paystack Test)`}
-                onPress={() => {
-                  void handlePaystackCheckout();
-                }}
+                label="Pay with Paystack"
+                onPress={() => void handlePaystackCheckout()}
               />
-            </Card>
+            </View>
+          ) : null}
+
+          {isSeller && deal.status === "PENDING_PAYMENT" ? (
+            <View style={styles.section}>
+              <ThemedText type="subtitle">Waiting for the buyer to pay</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                You accepted the terms. Don&apos;t send the item yet.
+              </ThemedText>
+              <Card>
+                <ThemedText type="small">
+                  We&apos;ll show it as funded once payment arrives.
+                </ThemedText>
+              </Card>
+            </View>
           ) : null}
 
           {isBuyer && deal.status === "FUNDED" ? (
-            <Card>
-              <ThemedText type="smallBold">Delivery Proof Not Yet Uploaded</ThemedText>
+            <View style={styles.section}>
+              <ThemedText style={styles.sectionTitle} type="smallBold">
+                Waiting for the seller&apos;s delivery proof
+              </ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
-                The seller has not uploaded delivery proof yet. You can wait for proof before
-                releasing funds, or proceed without proof if you have already received your item.
+                Delivery terms: {deal.delivery_terms}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                Seller: {deal.seller_contact}
               </ThemedText>
               <View style={styles.actions}>
                 <Button
-                  label="Wait for Proof (Refresh Status)"
+                  label="Check for proof"
                   onPress={() => {
                     setActionError(null);
-                    setActionSuccess(
-                      "Waiting for seller proof. Your funds remain safely locked in escrow."
-                    );
+                    setActionSuccess("Checking for proof. Your money stays safely held.");
                     void refetch();
                   }}
-                  variant="secondary"
                 />
                 <Button
-                  isLoading={releaseDeal.isPending}
-                  label="Proceed Without Proof & Release Funds"
-                  onPress={handleRelease}
+                  label="I have the item, release money"
+                  onPress={() => setIsReleaseModalOpen(true)}
+                  variant="outline"
                 />
               </View>
-            </Card>
+            </View>
           ) : null}
 
-          <View style={styles.actions}>
-            {canUploadProof ? (
+          {isSeller && deal.status === "FUNDED" ? (
+            <View style={styles.section}>
+              <ThemedText style={styles.sectionTitle} type="smallBold">
+                Send the item, then upload proof
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                Delivery terms: {deal.delivery_terms}
+              </ThemedText>
               <Button
-                label="Upload Delivery Proof"
+                label="Upload delivery proof"
                 onPress={() =>
                   router.push({ pathname: "/(app)/deals/[id]/proof", params: { id: deal.id } })
                 }
               />
-            ) : null}
+            </View>
+          ) : null}
 
-            {canReleaseWithProof ? (
-              <Button
-                isLoading={releaseDeal.isPending}
-                label="Confirm Delivery & Release Funds"
-                onPress={handleRelease}
-              />
-            ) : null}
-
-            {canDispute ? (
-              <Button
-                label="Raise Dispute"
-                onPress={() =>
-                  router.push({ pathname: "/(app)/deals/[id]/dispute", params: { id: deal.id } })
-                }
-                variant="danger"
-              />
-            ) : null}
-
-            {canCancel ? (
-              <Button
-                isLoading={cancelDeal.isPending}
-                label="Cancel Deal"
-                onPress={handleCancel}
-                variant="secondary"
-              />
-            ) : null}
-          </View>
-
-          {proofs.length > 0 ? (
-            <Card>
-              <ThemedText type="smallBold">Delivery Proof</ThemedText>
+          {isBuyer && deal.status === "PROOF_SUBMITTED" ? (
+            <View style={styles.section}>
+              <ThemedText style={styles.sectionTitle} type="smallBold">
+                Check the delivery proof
+              </ThemedText>
               {proofs.map((proof) => (
-                <View key={proof.id} style={styles.proofItem}>
+                <View key={proof.id} style={styles.proofBlock}>
                   {signedUrls[proof.id] ? (
                     <Image
                       contentFit="cover"
@@ -433,37 +445,61 @@ export default function DealDetailsScreen() {
                     />
                   ) : null}
                   {proof.tracking_info ? (
-                    <ThemedText type="small">Tracking: {proof.tracking_info}</ThemedText>
+                    <ThemedText type="small">Tracking number: {proof.tracking_info}</ThemedText>
                   ) : null}
                   {proof.notes ? (
                     <ThemedText type="small" themeColor="textSecondary">
-                      {proof.notes}
+                      Seller&apos;s note: {proof.notes}
                     </ThemedText>
                   ) : null}
                 </View>
               ))}
-            </Card>
+              <Button label="Release money" onPress={() => setIsReleaseModalOpen(true)} />
+            </View>
           ) : null}
 
-          {dispute ? (
-            <Card>
-              <ThemedText type="smallBold">Dispute ({dispute.status})</ThemedText>
-              <ThemedText type="small">{dispute.reason}</ThemedText>
-              {dispute.resolution_notes ? (
-                <ThemedText type="small" themeColor="textSecondary">
-                  Resolution: {dispute.resolution_notes}
-                </ThemedText>
-              ) : null}
-              <Button
-                label="View Dispute"
-                onPress={() =>
-                  router.push({ pathname: "/(app)/deals/[id]/dispute", params: { id: deal.id } })
-                }
-                variant="secondary"
-              />
-            </Card>
+          {isSeller && deal.status === "PROOF_SUBMITTED" ? (
+            <View style={styles.section}>
+              <ThemedText style={styles.sectionTitle} type="smallBold">
+                Proof sent to the buyer
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                The money stays held by SafeDeal while the buyer checks it.
+              </ThemedText>
+              <Button label="Back to home" onPress={() => router.replace("/(app)/(tabs)")} />
+            </View>
+          ) : null}
+
+          {(isBuyer || isSeller) &&
+          (deal.status === "FUNDED" || deal.status === "PROOF_SUBMITTED") ? (
+            <Button
+              label="Report a problem"
+              onPress={() =>
+                router.push({ pathname: "/(app)/deals/[id]/dispute", params: { id: deal.id } })
+              }
+              variant="dangerText"
+            />
+          ) : null}
+
+          {(isBuyer && (deal.status === "DRAFT" || deal.status === "PENDING_SELLER_ACCEPTANCE")) ||
+          (isSeller && deal.status === "PENDING_SELLER_ACCEPTANCE") ? (
+            <Button
+              isLoading={cancelDeal.isPending}
+              label="Cancel deal"
+              onPress={handleCancel}
+              variant="dangerText"
+            />
           ) : null}
         </ScrollView>
+
+        <ConfirmReleaseModal
+          amountKobo={deal.amount_kobo}
+          hasProof={deal.status === "PROOF_SUBMITTED"}
+          isLoading={releaseDeal.isPending}
+          onCancel={() => setIsReleaseModalOpen(false)}
+          onConfirm={handleConfirmRelease}
+          visible={isReleaseModalOpen}
+        />
       </SafeAreaView>
     </ThemedView>
   );
@@ -473,12 +509,24 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   centered: { flex: 1, alignItems: "center", justifyContent: "center" },
   safeArea: { flex: 1, alignSelf: "center", width: "100%", maxWidth: MaxContentWidth },
-  content: { padding: Spacing.four, gap: Spacing.three },
-  headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  label: { marginTop: Spacing.one },
-  actions: { gap: Spacing.two },
-  proofItem: { gap: Spacing.one },
-  proofImage: { width: "100%", height: 200, borderRadius: 10 },
+  content: { padding: Spacing.four, gap: Spacing.three, flexGrow: 1 },
+  backRow: { flexDirection: "row", alignItems: "center", gap: Spacing.one },
+  amountHero: { fontSize: 36, lineHeight: 42, fontWeight: "700" },
+  section: { gap: Spacing.two, marginTop: Spacing.one },
+  sectionTitle: { fontSize: 18, lineHeight: 24 },
+  actions: { gap: Spacing.two, marginTop: Spacing.one },
+  proofBlock: { gap: Spacing.two },
+  proofImage: { width: "100%", height: 210, borderRadius: 12 },
+  terminalScreen: { flex: 1, padding: Spacing.four, justifyContent: "center", gap: Spacing.three },
+  terminalTitle: { fontSize: 26, lineHeight: 32 },
+  terminalFooter: { marginTop: Spacing.four },
+  checkCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   errorCard: { borderColor: "#DC2626" },
   errorText: { color: "#DC2626" },
   successCard: { borderColor: "#15803D" },
