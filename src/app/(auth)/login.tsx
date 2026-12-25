@@ -1,4 +1,6 @@
-import { Link, useLocalSearchParams } from "expo-router";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { Image } from "expo-image";
+import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import {
@@ -8,21 +10,23 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  TextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ThemedText } from "@/components/themed-text";
-import { ThemedView } from "@/components/themed-view";
+import { AuthInput } from "@/components/ui/AuthInput";
 import { MaxContentWidth, Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { formatErrorMessage } from "@/lib/errors";
 import { supabase } from "@/lib/supabase";
 import { loginSchema, type LoginInput } from "@/lib/validation";
 
+const LOCK_ICON = require("../../../assets/lock/dynamic/color.png");
+
 export default function LoginScreen() {
   const theme = useTheme();
+  const router = useRouter();
   const { redirect } = useLocalSearchParams<{ redirect?: string }>();
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -64,7 +68,7 @@ export default function LoginScreen() {
   };
 
   return (
-    <ThemedView style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.backgroundElement }]}>
       <SafeAreaView style={styles.safeArea}>
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : "height"}
@@ -72,117 +76,114 @@ export default function LoginScreen() {
           <ScrollView
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled">
-            <View style={styles.header}>
-              <ThemedText type="subtitle">Sign in</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                Enter your email and password to access your account.
+            {router.canGoBack() ? (
+              <Pressable
+                onPress={() => router.back()}
+                style={[styles.backButton, { backgroundColor: theme.background }]}>
+                <Ionicons color={theme.text} name="chevron-back" size={18} />
+              </Pressable>
+            ) : null}
+
+            <View style={styles.heroHeader}>
+              <Image contentFit="contain" source={LOCK_ICON} style={styles.lockImage} />
+              <ThemedText style={styles.title} type="subtitle">
+                Log in
+              </ThemedText>
+              <ThemedText style={styles.subtitle} type="small" themeColor="textSecondary">
+                Enter your email and password to securely access your account and manage your deals.
               </ThemedText>
             </View>
 
             {formError ? (
               <View style={styles.errorBanner}>
-                <ThemedText type="small" style={styles.errorText}>
+                <ThemedText style={[styles.errorText, { color: theme.danger }]} type="small">
                   {formError}
                 </ThemedText>
               </View>
             ) : null}
 
-            <View style={styles.field}>
-              <ThemedText type="smallBold">Email address</ThemedText>
+            <View style={styles.inputs}>
               <Controller
                 control={control}
                 name="email"
                 render={({ field: { onChange, onBlur, value } }) => (
-                  <TextInput
+                  <AuthInput
                     autoCapitalize="none"
                     autoComplete="email"
+                    error={errors.email?.message}
+                    icon="mail-outline"
                     keyboardType="email-address"
                     onBlur={onBlur}
                     onChangeText={onChange}
-                    placeholder="you@example.com"
-                    placeholderTextColor={theme.textSecondary}
-                    style={[
-                      styles.input,
-                      { borderColor: theme.backgroundSelected, color: theme.text },
-                    ]}
+                    placeholder="Email address"
                     value={value}
                   />
                 )}
               />
-              {errors.email ? (
-                <ThemedText type="small" style={styles.errorText}>
-                  {errors.email.message}
-                </ThemedText>
-              ) : null}
-            </View>
 
-            <View style={styles.field}>
-              <ThemedText type="smallBold">Password</ThemedText>
               <Controller
                 control={control}
                 name="password"
                 render={({ field: { onChange, onBlur, value } }) => (
-                  <TextInput
+                  <AuthInput
                     autoCapitalize="none"
                     autoComplete="password"
+                    error={errors.password?.message}
+                    icon="lock-closed-outline"
+                    isPassword
                     onBlur={onBlur}
                     onChangeText={onChange}
-                    placeholder="Enter your password"
-                    placeholderTextColor={theme.textSecondary}
-                    secureTextEntry
-                    style={[
-                      styles.input,
-                      { borderColor: theme.backgroundSelected, color: theme.text },
-                    ]}
+                    placeholder="Password"
                     value={value}
                   />
                 )}
               />
-              {errors.password ? (
-                <ThemedText type="small" style={styles.errorText}>
-                  {errors.password.message}
-                </ThemedText>
-              ) : null}
-            </View>
 
-            <View style={styles.bottomActions}>
-              <Pressable
-                disabled={isSubmitting}
-                onPress={() => {
-                  void handleSubmit(onSubmit)();
-                }}
-                style={[
-                  styles.button,
-                  { backgroundColor: theme.primary, opacity: isSubmitting ? 0.6 : 1 },
-                ]}>
-                {isSubmitting ? (
-                  <ActivityIndicator color={theme.primaryText} />
-                ) : (
-                  <ThemedText type="smallBold" style={{ color: theme.primaryText }}>
-                    Sign in
-                  </ThemedText>
-                )}
-              </Pressable>
-
-              <View style={styles.footer}>
-                <ThemedText type="small" themeColor="textSecondary">
-                  New here?{" "}
-                </ThemedText>
-                <Link
-                  href={{
-                    pathname: "/(auth)/register",
-                    params: redirect ? { redirect } : undefined,
-                  }}>
+              <View style={styles.forgotRow}>
+                <Link href="/(auth)/forgot-password">
                   <ThemedText style={{ color: theme.primary }} type="smallBold">
-                    Create an account
+                    Forgot Password
                   </ThemedText>
                 </Link>
               </View>
             </View>
+
+            <Pressable
+              disabled={isSubmitting}
+              onPress={() => {
+                void handleSubmit(onSubmit)();
+              }}
+              style={[
+                styles.button,
+                { backgroundColor: theme.primary, opacity: isSubmitting ? 0.6 : 1 },
+              ]}>
+              {isSubmitting ? (
+                <ActivityIndicator color={theme.primaryText} />
+              ) : (
+                <ThemedText type="smallBold" style={{ color: theme.primaryText }}>
+                  Login
+                </ThemedText>
+              )}
+            </Pressable>
+
+            <View style={styles.footer}>
+              <ThemedText type="small" themeColor="textSecondary">
+                Don&apos;t have an account?{" "}
+              </ThemedText>
+              <Link
+                href={{
+                  pathname: "/(auth)/register",
+                  params: redirect ? { redirect } : undefined,
+                }}>
+                <ThemedText style={{ color: theme.primary }} type="smallBold">
+                  Sign Up here
+                </ThemedText>
+              </Link>
+            </View>
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
-    </ThemedView>
+    </View>
   );
 }
 
@@ -200,28 +201,52 @@ const styles = StyleSheet.create({
     padding: Spacing.four,
     gap: Spacing.three,
   },
-  header: { gap: Spacing.one, marginBottom: Spacing.two, marginTop: Spacing.three },
-  field: { gap: Spacing.one },
-  input: {
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two + 4,
-    fontSize: 15,
-  },
-  bottomActions: { marginTop: "auto", gap: Spacing.two, paddingTop: Spacing.three },
-  button: {
-    borderRadius: 12,
-    paddingVertical: Spacing.three,
+  backButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
   },
+  heroHeader: {
+    alignItems: "center",
+    gap: Spacing.one,
+    marginTop: Spacing.two,
+    marginBottom: Spacing.one,
+  },
+  lockImage: {
+    width: 88,
+    height: 88,
+    marginBottom: Spacing.one,
+  },
+  title: {
+    textAlign: "center",
+    fontWeight: "700",
+  },
+  subtitle: {
+    textAlign: "center",
+    maxWidth: 320,
+  },
+  inputs: {
+    gap: Spacing.two + 4,
+  },
+  forgotRow: {
+    alignItems: "flex-end",
+    paddingHorizontal: Spacing.one,
+  },
+  button: {
+    borderRadius: 999,
+    paddingVertical: Spacing.three,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: Spacing.one,
+  },
   errorBanner: {
     backgroundColor: "rgba(220, 38, 38, 0.1)",
-    borderRadius: 12,
+    borderRadius: 14,
     padding: Spacing.three,
   },
-  errorText: { color: "#DC2626" },
+  errorText: { textAlign: "center" },
   footer: {
     flexDirection: "row",
     justifyContent: "center",

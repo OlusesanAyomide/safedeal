@@ -74,27 +74,38 @@ export const loginSchema = z.object({
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
-export const registerSchema = z.object({
-  fullName: z.string().trim().min(2, "Full name must be at least 2 characters").max(100),
+export const forgotPasswordSchema = z.object({
   email: emailSchema,
-  phone: z
-    .string()
-    .trim()
-    .optional()
-    .transform((val, ctx) => {
-      if (!val) return undefined;
-      const normalized = normalizeNigerianPhone(val);
-      if (!normalized) {
-        ctx.addIssue({
-          code: "custom",
-          message: "Enter a valid Nigerian phone number",
-        });
-        return z.NEVER;
-      }
-      return normalized;
-    }),
-  password: z.string().min(8, "Password must be at least 8 characters"),
 });
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+
+export const registerSchema = z
+  .object({
+    fullName: z.string().trim().min(2, "Full name must be at least 2 characters").max(100),
+    email: emailSchema,
+    phone: z
+      .string()
+      .trim()
+      .optional()
+      .transform((val, ctx) => {
+        if (!val) return undefined;
+        const normalized = normalizeNigerianPhone(val);
+        if (!normalized) {
+          ctx.addIssue({
+            code: "custom",
+            message: "Enter a valid Nigerian phone number",
+          });
+          return z.NEVER;
+        }
+        return normalized;
+      }),
+    password: z.string().min(8, "Password must be at least 8 characters"),
+    confirmPassword: z.string().min(1, "Please confirm your password"),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  });
 export type RegisterInput = z.infer<typeof registerSchema>;
 
 export const createDealSchema = z.object({

@@ -9,6 +9,7 @@ import { createFailure, createSuccess } from "../results";
 import {
   createDealSchema,
   deliveryProofSchema,
+  forgotPasswordSchema,
   loginSchema,
   normalizeNigerianPhone,
   payoutAccountSchema,
@@ -96,15 +97,30 @@ describe("form schemas", () => {
       email: "ada@example.com",
       phone: "08031234567",
       password: "password123",
+      confirmPassword: "password123",
     });
     assert.equal(reg.success, true);
     if (reg.success) assert.equal(reg.data.phone, "+2348031234567");
 
     assert.equal(
       registerSchema.safeParse({
+        fullName: "Ada Lovelace",
+        email: "ada@example.com",
+        password: "password123",
+        confirmPassword: "different123",
+      }).success,
+      false
+    );
+
+    assert.equal(forgotPasswordSchema.safeParse({ email: " Ada@Test.com " }).success, true);
+    assert.equal(forgotPasswordSchema.safeParse({ email: "not-an-email" }).success, false);
+
+    assert.equal(
+      registerSchema.safeParse({
         fullName: "Ada",
         email: "ada@example.com",
         password: "short",
+        confirmPassword: "short",
       }).success,
       false
     );

@@ -1,4 +1,6 @@
-import { Link, useLocalSearchParams } from "expo-router";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { Image } from "expo-image";
+import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import {
@@ -8,21 +10,23 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  TextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ThemedText } from "@/components/themed-text";
-import { ThemedView } from "@/components/themed-view";
+import { AuthInput } from "@/components/ui/AuthInput";
 import { MaxContentWidth, Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { formatErrorMessage } from "@/lib/errors";
 import { supabase } from "@/lib/supabase";
 import { registerSchema, type RegisterInput } from "@/lib/validation";
 
+const LOCK_ICON = require("../../../assets/lock/dynamic/color.png");
+
 export default function RegisterScreen() {
   const theme = useTheme();
+  const router = useRouter();
   const { redirect } = useLocalSearchParams<{ redirect?: string }>();
   const [formError, setFormError] = useState<string | null>(null);
   const [needsEmailVerification, setNeedsEmailVerification] = useState(false);
@@ -33,7 +37,13 @@ export default function RegisterScreen() {
     setError,
     formState: { errors, isSubmitting },
   } = useForm<RegisterInput>({
-    defaultValues: { fullName: "", email: "", phone: "", password: "" },
+    defaultValues: {
+      fullName: "",
+      email: "",
+      phone: "",
+      password: "",
+      confirmPassword: "",
+    },
   });
 
   const onSubmit = async (rawValues: RegisterInput) => {
@@ -47,7 +57,8 @@ export default function RegisterScreen() {
           field === "fullName" ||
           field === "email" ||
           field === "phone" ||
-          field === "password"
+          field === "password" ||
+          field === "confirmPassword"
         ) {
           setError(field, { message: issue.message });
         }
@@ -82,38 +93,39 @@ export default function RegisterScreen() {
 
   if (needsEmailVerification) {
     return (
-      <ThemedView style={styles.container}>
+      <View style={[styles.container, { backgroundColor: theme.backgroundElement }]}>
         <SafeAreaView style={styles.safeArea}>
           <View style={styles.scrollContent}>
-            <View style={styles.header}>
-              <ThemedText type="subtitle">Verify your email</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                We sent a verification link to the email address you entered. Open the link in your
-                inbox, then come back here to sign in.
+            <View style={styles.heroHeader}>
+              <Image contentFit="contain" source={LOCK_ICON} style={styles.lockImage} />
+              <ThemedText style={styles.title} type="subtitle">
+                Verify your email
+              </ThemedText>
+              <ThemedText style={styles.subtitle} type="small" themeColor="textSecondary">
+                We sent a verification link to your email address. Open the link in your inbox,
+                then come back here to sign in.
               </ThemedText>
             </View>
-            <View style={styles.bottomActions}>
-              <Link
-                asChild
-                href={{
-                  pathname: "/(auth)/login",
-                  params: redirect ? { redirect } : undefined,
-                }}>
-                <Pressable style={[styles.button, { backgroundColor: theme.primary }]}>
-                  <ThemedText type="smallBold" style={{ color: theme.primaryText }}>
-                    I&apos;ve verified my email
-                  </ThemedText>
-                </Pressable>
-              </Link>
-            </View>
+            <Link
+              asChild
+              href={{
+                pathname: "/(auth)/login",
+                params: redirect ? { redirect } : undefined,
+              }}>
+              <Pressable style={[styles.button, { backgroundColor: theme.primary }]}>
+                <ThemedText type="smallBold" style={{ color: theme.primaryText }}>
+                  I&apos;ve verified my email
+                </ThemedText>
+              </Pressable>
+            </Link>
           </View>
         </SafeAreaView>
-      </ThemedView>
+      </View>
     );
   }
 
   return (
-    <ThemedView style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.backgroundElement }]}>
       <SafeAreaView style={styles.safeArea}>
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : "height"}
@@ -121,173 +133,157 @@ export default function RegisterScreen() {
           <ScrollView
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled">
-            <View style={styles.header}>
-              <ThemedText type="subtitle">Create your account</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                Use your email address and create a password. We&apos;ll send you a link to verify
-                your email.
+            {router.canGoBack() ? (
+              <Pressable
+                onPress={() => router.back()}
+                style={[styles.backButton, { backgroundColor: theme.background }]}>
+                <Ionicons color={theme.text} name="chevron-back" size={18} />
+              </Pressable>
+            ) : null}
+
+            <View style={styles.heroHeader}>
+              <Image contentFit="contain" source={LOCK_ICON} style={styles.lockImage} />
+              <ThemedText style={styles.title} type="subtitle">
+                Create Account
+              </ThemedText>
+              <ThemedText style={styles.subtitle} type="small" themeColor="textSecondary">
+                Create a new account to get started and enjoy protected Naira deals.
               </ThemedText>
             </View>
 
             {formError ? (
               <View style={styles.errorBanner}>
-                <ThemedText type="small" style={styles.errorText}>
+                <ThemedText style={[styles.errorText, { color: theme.danger }]} type="small">
                   {formError}
                 </ThemedText>
               </View>
             ) : null}
 
-            <View style={styles.field}>
-              <ThemedText type="smallBold">Full name</ThemedText>
+            <View style={styles.inputs}>
               <Controller
                 control={control}
                 name="fullName"
                 render={({ field: { onChange, onBlur, value } }) => (
-                  <TextInput
+                  <AuthInput
                     autoComplete="name"
+                    error={errors.fullName?.message}
+                    icon="person-outline"
                     onBlur={onBlur}
                     onChangeText={onChange}
-                    placeholder="Ada Lovelace"
-                    placeholderTextColor={theme.textSecondary}
-                    style={[
-                      styles.input,
-                      { borderColor: theme.backgroundSelected, color: theme.text },
-                    ]}
+                    placeholder="Name"
                     value={value}
                   />
                 )}
               />
-              {errors.fullName ? (
-                <ThemedText type="small" style={styles.errorText}>
-                  {errors.fullName.message}
-                </ThemedText>
-              ) : null}
-            </View>
 
-            <View style={styles.field}>
-              <ThemedText type="smallBold">Email address</ThemedText>
               <Controller
                 control={control}
                 name="email"
                 render={({ field: { onChange, onBlur, value } }) => (
-                  <TextInput
+                  <AuthInput
                     autoCapitalize="none"
                     autoComplete="email"
+                    error={errors.email?.message}
+                    icon="mail-outline"
                     keyboardType="email-address"
                     onBlur={onBlur}
                     onChangeText={onChange}
-                    placeholder="you@example.com"
-                    placeholderTextColor={theme.textSecondary}
-                    style={[
-                      styles.input,
-                      { borderColor: theme.backgroundSelected, color: theme.text },
-                    ]}
+                    placeholder="Email address"
                     value={value}
                   />
                 )}
               />
-              {errors.email ? (
-                <ThemedText type="small" style={styles.errorText}>
-                  {errors.email.message}
-                </ThemedText>
-              ) : null}
-            </View>
 
-            <View style={styles.field}>
-              <ThemedText type="smallBold">Nigerian phone (optional)</ThemedText>
               <Controller
                 control={control}
                 name="phone"
                 render={({ field: { onChange, onBlur, value } }) => (
-                  <TextInput
+                  <AuthInput
                     autoComplete="tel"
+                    error={errors.phone?.message}
+                    icon="call-outline"
                     keyboardType="phone-pad"
                     onBlur={onBlur}
                     onChangeText={onChange}
-                    placeholder="0803 123 4567"
-                    placeholderTextColor={theme.textSecondary}
-                    style={[
-                      styles.input,
-                      { borderColor: theme.backgroundSelected, color: theme.text },
-                    ]}
+                    placeholder="Nigerian phone (optional)"
                     value={value ?? ""}
                   />
                 )}
               />
-              {errors.phone ? (
-                <ThemedText type="small" style={styles.errorText}>
-                  {errors.phone.message}
-                </ThemedText>
-              ) : null}
-            </View>
 
-            <View style={styles.field}>
-              <ThemedText type="smallBold">Password</ThemedText>
               <Controller
                 control={control}
                 name="password"
                 render={({ field: { onChange, onBlur, value } }) => (
-                  <TextInput
+                  <AuthInput
                     autoCapitalize="none"
                     autoComplete="new-password"
+                    error={errors.password?.message}
+                    icon="lock-closed-outline"
+                    isPassword
                     onBlur={onBlur}
                     onChangeText={onChange}
-                    placeholder="Create a password (min 8 chars)"
-                    placeholderTextColor={theme.textSecondary}
-                    secureTextEntry
-                    style={[
-                      styles.input,
-                      { borderColor: theme.backgroundSelected, color: theme.text },
-                    ]}
+                    placeholder="Password"
                     value={value}
                   />
                 )}
               />
-              {errors.password ? (
-                <ThemedText type="small" style={styles.errorText}>
-                  {errors.password.message}
-                </ThemedText>
-              ) : null}
+
+              <Controller
+                control={control}
+                name="confirmPassword"
+                render={({ field: { onChange, onBlur, value } }) => (
+                  <AuthInput
+                    autoCapitalize="none"
+                    autoComplete="new-password"
+                    error={errors.confirmPassword?.message}
+                    icon="lock-closed-outline"
+                    isPassword
+                    onBlur={onBlur}
+                    onChangeText={onChange}
+                    placeholder="Confirm Password"
+                    value={value}
+                  />
+                )}
+              />
             </View>
 
-            <View style={styles.bottomActions}>
-              <Pressable
-                disabled={isSubmitting}
-                onPress={() => {
-                  void handleSubmit(onSubmit)();
-                }}
-                style={[
-                  styles.button,
-                  { backgroundColor: theme.primary, opacity: isSubmitting ? 0.6 : 1 },
-                ]}>
-                {isSubmitting ? (
-                  <ActivityIndicator color={theme.primaryText} />
-                ) : (
-                  <ThemedText type="smallBold" style={{ color: theme.primaryText }}>
-                    Create account
-                  </ThemedText>
-                )}
-              </Pressable>
-
-              <View style={styles.footer}>
-                <ThemedText type="small" themeColor="textSecondary">
-                  Already have an account?{" "}
+            <Pressable
+              disabled={isSubmitting}
+              onPress={() => {
+                void handleSubmit(onSubmit)();
+              }}
+              style={[
+                styles.button,
+                { backgroundColor: theme.primary, opacity: isSubmitting ? 0.6 : 1 },
+              ]}>
+              {isSubmitting ? (
+                <ActivityIndicator color={theme.primaryText} />
+              ) : (
+                <ThemedText type="smallBold" style={{ color: theme.primaryText }}>
+                  Create Account
                 </ThemedText>
-                <Link
-                  href={{
-                    pathname: "/(auth)/login",
-                    params: redirect ? { redirect } : undefined,
-                  }}>
-                  <ThemedText style={{ color: theme.primary }} type="smallBold">
-                    Sign in
-                  </ThemedText>
-                </Link>
-              </View>
+              )}
+            </Pressable>
+
+            <View style={styles.footer}>
+              <ThemedText type="small" themeColor="textSecondary">
+                Already have an account?{" "}
+              </ThemedText>
+              <Link
+                href={{
+                  pathname: "/(auth)/login",
+                  params: redirect ? { redirect } : undefined,
+                }}>
+                <ThemedText style={{ color: theme.primary }} type="smallBold">
+                  Sign In here
+                </ThemedText>
+              </Link>
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
-    </ThemedView>
+    </View>
   );
 }
 
@@ -305,28 +301,47 @@ const styles = StyleSheet.create({
     padding: Spacing.four,
     gap: Spacing.three,
   },
-  header: { gap: Spacing.one, marginBottom: Spacing.two, marginTop: Spacing.three },
-  field: { gap: Spacing.one },
-  input: {
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two + 4,
-    fontSize: 15,
-  },
-  bottomActions: { marginTop: "auto", gap: Spacing.two, paddingTop: Spacing.three },
-  button: {
-    borderRadius: 12,
-    paddingVertical: Spacing.three,
+  backButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
   },
+  heroHeader: {
+    alignItems: "center",
+    gap: Spacing.one,
+    marginTop: Spacing.one,
+  },
+  lockImage: {
+    width: 84,
+    height: 84,
+    marginBottom: Spacing.half,
+  },
+  title: {
+    textAlign: "center",
+    fontWeight: "700",
+  },
+  subtitle: {
+    textAlign: "center",
+    maxWidth: 320,
+  },
+  inputs: {
+    gap: Spacing.two + 2,
+  },
+  button: {
+    borderRadius: 999,
+    paddingVertical: Spacing.three,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: Spacing.one,
+  },
   errorBanner: {
     backgroundColor: "rgba(220, 38, 38, 0.1)",
-    borderRadius: 12,
+    borderRadius: 14,
     padding: Spacing.three,
   },
-  errorText: { color: "#DC2626" },
+  errorText: { textAlign: "center" },
   footer: {
     flexDirection: "row",
     justifyContent: "center",
